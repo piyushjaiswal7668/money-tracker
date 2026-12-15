@@ -275,6 +275,9 @@ class _InvestmentFormState extends State<InvestmentForm> {
     text: plainAmount(widget.editing?.currentValue),
   );
   late String _type = widget.editing?.type ?? investmentTypes.first;
+  late final _fund = TextEditingController(
+    text: widget.editing?.fundName ?? '',
+  );
   late String? _start = widget.editing?.startMonth;
   late final _growth = TextEditingController(
     text: widget.editing?.growthPct == null
@@ -290,7 +293,7 @@ class _InvestmentFormState extends State<InvestmentForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _monthly, _invested, _value, _growth]) {
+    for (final c in [_name, _fund, _monthly, _invested, _value, _growth]) {
       c.dispose();
     }
     super.dispose();
@@ -323,6 +326,8 @@ class _InvestmentFormState extends State<InvestmentForm> {
       maturityMonth: _maturity,
       fromSalary: _fromSalary,
       note: e?.note ?? '',
+      fundName: _fund.text.trim(),
+      paused: e?.paused ?? false,
     );
     if (i.growthPct != null && (i.growthPct! < -50 || i.growthPct! > 50)) {
       setState(() => _error = 'Growth a year should be between -50% and 50%.');
@@ -363,6 +368,15 @@ class _InvestmentFormState extends State<InvestmentForm> {
                 placeholder: 'e.g. Nifty 50 SIP',
                 semanticLabel: 'Investment name',
                 autofocus: widget.editing == null,
+              ),
+            ),
+            FieldRow(
+              label: 'Fund / plan',
+              child: InlineField(
+                controller: _fund,
+                placeholder: 'e.g. Parag Parikh Flexi Cap',
+                semanticLabel: 'Fund or plan name',
+                maxLength: 80,
               ),
             ),
             FieldRow(
@@ -449,10 +463,10 @@ class _InvestmentFormState extends State<InvestmentForm> {
               ),
             ),
             FieldRow(
-              label: 'Matures',
+              label: 'Invest until',
               child: MonthField(
                 value: _maturity,
-                title: 'Maturity month',
+                title: 'Invest until / matures',
                 empty: 'No date',
                 onChanged: (v) => setState(() => _maturity = v),
               ),
@@ -474,7 +488,7 @@ class _InvestmentFormState extends State<InvestmentForm> {
           CupertinoButton(
             onPressed: () => setState(() => _maturity = null),
             child: Text(
-              'Clear maturity date',
+              'Clear end date',
               style: TextStyle(color: t.accentText),
             ),
           ),

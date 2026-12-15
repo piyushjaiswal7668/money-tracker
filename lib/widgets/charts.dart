@@ -345,8 +345,12 @@ class LineSeries {
     this.dashed = false,
     this.fill = false,
     this.label = '',
+    this.start = 0,
   });
   final List<double> values;
+
+  /// X index of the first value (a line that begins part-way along).
+  final int start;
   final Color color;
   final bool dots;
   final bool dashed;
@@ -463,7 +467,7 @@ class TrendChart extends StatelessWidget {
               LineChartBarData(
                 spots: [
                   for (var i = 0; i < s.values.length; i++)
-                    FlSpot(i.toDouble(), s.values[i]),
+                    FlSpot((s.start + i).toDouble(), s.values[i]),
                 ],
                 color: s.color,
                 barWidth: 2.5,

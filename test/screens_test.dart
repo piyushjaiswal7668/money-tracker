@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/app.dart';
 import 'package:money_tracker/data/repository.dart';
 import 'package:money_tracker/models/models.dart';
+import 'package:money_tracker/screens/epf_screen.dart';
+import 'package:money_tracker/screens/investment_screen.dart';
 import 'package:money_tracker/screens/onboarding_screen.dart';
 import 'package:money_tracker/screens/scan_screen.dart';
 import 'package:money_tracker/screens/settings_pages.dart';
@@ -55,6 +57,36 @@ Future<void> fill(Repository r) async {
   final bills = await r.bills('2026-12');
   await r.tickBill(bills.first, '2026-12');
   await r.settleDue((await r.dues()).first.id!, 5000);
+  // A running SIP with a long fund name, growth, an end date and an old
+  // real value, so the investment page shows an estimate and a long graph.
+  await r.saveInvestment(
+    Investment(
+      name: 'Flexi cap SIP',
+      type: 'SIP / Mutual fund',
+      fundName: 'Parag Parikh Flexi Cap Fund – Direct Plan – Growth Option',
+      monthly: 5000,
+      invested: 60000,
+      currentValue: 71234,
+      valueUpdated: '2026-09-10',
+      startMonth: '2025-10',
+      growthPct: 12,
+      maturityMonth: '2045-10',
+    ),
+  );
+  await r.applyEpf(
+    intoId: null,
+    name: 'EPF',
+    balance: 51743,
+    invested: 50655,
+    monthly: 3917,
+    growthPct: 8.25,
+    maturityMonth: '2057-01',
+    note: 'Pension (EPS) is not counted.',
+    history: [
+      (date: '2026-03-01', value: 2350),
+      (date: '2026-11-07', value: 51743),
+    ],
+  );
   await r.snapshotNetWorth('2026-11');
   await r.setSetting('tip_log', '1');
 }
@@ -160,6 +192,10 @@ void main() {
       const AccountsPage(),
       const HelpPage(),
       const AboutPage(),
+      const PrivacyPolicyPage(),
+      const EpfScreen(),
+      for (final i in await state.repo.investments())
+        InvestmentScreen(id: i.id!),
       const LoanForm(),
       InvestmentForm(editing: (await state.repo.investments()).first),
       const ScanScreen(),

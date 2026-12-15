@@ -215,6 +215,44 @@ void main() {
     },
   );
 
+  test('pausing saves the months built up, and real values reset it', () async {
+    final id = await repo.saveInvestment(
+      Investment(
+        name: 'SIP',
+        type: 'SIP / Mutual fund',
+        fundName: 'Nifty 50 Index Fund',
+        monthly: 1000,
+        invested: 10000,
+        currentValue: 12000,
+        valueUpdated: '2026-09-20',
+      ),
+    );
+    var i = (await repo.investments()).single;
+    expect(i.fundName, 'Nifty 50 Index Fund');
+    expect(i.paused, isFalse);
+
+    await repo.setInvestmentPaused(id, true);
+    i = (await repo.investments()).single;
+    expect(i.paused, isTrue);
+    expect((i.invested, i.currentValue), (13000.0, 15000.0));
+    expect(i.valueUpdated, '2026-12-15');
+    expect(
+      await repo.allEntries(),
+      isEmpty,
+      reason: 'an estimate, not spending',
+    );
+
+    await repo.setInvestmentPaused(id, false);
+    i = (await repo.investments()).single;
+    expect(i.paused, isFalse);
+    expect(i.invested, 13000, reason: 'nothing more to add this month');
+
+    await repo.updateInvestmentValue(id, 15500, invested: 14000);
+    i = (await repo.investments()).single;
+    expect((i.invested, i.currentValue), (14000.0, 15500.0));
+    expect((await repo.valueHistory(id)).last.value, 15500);
+  });
+
   test('screenshot holdings update matches and add new ones', () async {
     final id = await repo.saveInvestment(
       Investment(

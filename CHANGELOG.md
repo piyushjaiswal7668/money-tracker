@@ -3,6 +3,22 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.1.0 — 2026-12-16
+
+- **Investment page**: tap an investment to see invested, worth now, return so
+  far, an estimate for today, the expected value and return by its end date
+  (or in 10 years), and a graph of real values plus the expected path.
+- **Keeps growing until paused**: a SIP or ULIP adds its monthly amount every
+  month after its last real value (at its growth rate) until paused or its end
+  date. Update the real value any time (a nudge appears after 7 days); the
+  months added are saved as invested. **Pause / Resume** for SIPs.
+- **Fund / plan name** on investments. "Matures" is now "Invest until".
+- **Import help**: share a CSV template, or copy a prompt to paste into any AI
+  chat to convert your records into that layout (the app itself sends nothing).
+- **Privacy policy** page in Settings and About, also in `PRIVACY.md` for the
+  store listings. Version shown on Settings → About.
+- "Send feedback" is hidden until a feedback email is set.
+
 ## 1.0.0 — 2026-12-16
 
 First release. Everything in `BUILD_INSTRUCTIONS.md`, plus changes made while

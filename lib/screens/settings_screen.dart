@@ -628,8 +628,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => pushPage<void>(context, const HelpPage()),
             ),
             RowTile(
+              leading: Icon(CupertinoIcons.lock_shield, color: t.accent),
+              title: 'Privacy policy',
+              onTap: () => pushPage<void>(context, const PrivacyPolicyPage()),
+            ),
+            RowTile(
               leading: Icon(CupertinoIcons.info, color: t.accent),
               title: 'About',
+              subtitle: 'Version $appVersion',
               onTap: () => pushPage<void>(context, const AboutPage()),
             ),
           ],

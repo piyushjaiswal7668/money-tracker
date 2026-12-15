@@ -98,16 +98,50 @@ double projectValue({
   return now * f + monthly * (f - 1) / r;
 }
 
+/// An investment that keeps running (a SIP or ULIP that isn't paused): its
+/// monthly amount goes in every month after the value was last updated,
+/// growing at its yearly rate, until maturity.
+typedef InvestmentEstimate = ({double invested, double value, int months});
+
+/// What [i] is likely at in [month], counting the months since its value was
+/// last updated. Null when there's nothing to add (paused, no monthly amount,
+/// amounts not filled in, or updated this month).
+InvestmentEstimate? estimateInvestment(Investment i, String month) {
+  final monthly = i.monthly ?? 0;
+  if (i.paused || monthly <= 0 || i.amountsMissing) return null;
+  final updated = i.valueUpdated;
+  if (updated == null || updated.length < 7) return null;
+  var stop = month;
+  final m = i.maturityMonth;
+  if (m != null && m.compareTo(stop) < 0) stop = m;
+  final months = monthsUntil(updated.substring(0, 7), stop);
+  if (months <= 0) return null;
+  return (
+    invested: i.investedAmount + monthly * months,
+    value: projectValue(
+      now: i.worthAmount,
+      monthly: monthly,
+      growthPct: i.growthPct ?? 0,
+      months: months,
+    ),
+    months: months,
+  );
+}
+
+/// Value today: the estimate when it keeps running, otherwise the last value.
+double worthToday(Investment i, String month) =>
+    estimateInvestment(i, month)?.value ?? i.worthAmount;
+
 /// What [i] is expected to be worth [months] from [fromMonth]: it keeps
-/// growing at its rate, and contributions stop at maturity.
+/// growing at its rate, and contributions stop at maturity (or while paused).
 double projectInvestment(Investment i, String fromMonth, int months) {
   final paying = i.maturityMonth == null
       ? months
       : math.min(months, monthsUntil(fromMonth, i.maturityMonth!));
   final growth = i.growthPct ?? 0;
   final atStop = projectValue(
-    now: i.worthAmount,
-    monthly: i.monthly ?? 0,
+    now: worthToday(i, fromMonth),
+    monthly: i.paused ? 0 : (i.monthly ?? 0),
     growthPct: growth,
     months: paying,
   );

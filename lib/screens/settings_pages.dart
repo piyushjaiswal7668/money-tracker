@@ -1,8 +1,14 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../models/models.dart';
+import '../privacy_policy.dart';
+import '../services/import_template.dart';
 import '../services/importer.dart';
 import '../services/platform.dart';
 import '../services/pro.dart';
@@ -12,6 +18,7 @@ import '../utils/money.dart';
 import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/paywall.dart';
+import 'settings_screen.dart' show shareBytes;
 
 /// Where "Send feedback" opens an email. Set your own address here before
 /// publishing; when empty, the mail app opens with only the subject filled.
@@ -470,6 +477,49 @@ class _ImportPageState extends State<ImportPage> {
           tinted: p != null,
           onPressed: _pick,
         ),
+        if (p == null) ...[
+          const SectionHeader('Not in this format yet?'),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Fill in the template, or let an AI chat of your choice convert your records: copy the prompt, paste it there with your data, save the reply as a .csv file and import it here. This app sends nothing anywhere.',
+                  style: AppText.sub(t),
+                ),
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  'Share the template (CSV)',
+                  tinted: true,
+                  icon: CupertinoIcons.table,
+                  onPressed: () => shareBytes(
+                    context,
+                    Uint8List.fromList(utf8.encode(importTemplateCsv())),
+                    importTemplateName,
+                    'text/csv',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                PrimaryButton(
+                  'Copy the AI prompt',
+                  tinted: true,
+                  icon: CupertinoIcons.doc_on_clipboard,
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: importAiPrompt()),
+                    );
+                    if (context.mounted) {
+                      showToast(
+                        context,
+                        'Prompt copied. Paste it into your AI chat with your data.',
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
         if (p != null) ...[
           const SectionHeader('Preview'),
           AppCard(
@@ -719,7 +769,7 @@ const List<HelpCard> helpCards = [
   HelpCard(
     CupertinoIcons.arrow_down_doc,
     'Importing a spreadsheet',
-    'Settings → Import. Pick a .csv or Excel file with Date and Amount columns (or Debit and Credit from a bank statement). You’ll see a preview first. Each imported file can be removed in one go.',
+    'Settings → Import. Pick a .csv or Excel file with Date and Amount columns (or Debit and Credit from a bank statement). You’ll see a preview first. Each imported file can be removed in one go. Not in that layout? Share the template, or copy the AI prompt and paste it into any AI chat with your records.',
   ),
   HelpCard(
     CupertinoIcons.cloud_upload,
@@ -851,23 +901,51 @@ class AboutPage extends StatelessWidget {
         Group(
           children: [
             RowTile(
-              leading: Icon(CupertinoIcons.mail, color: t.accent),
-              title: 'Send feedback',
-              onTap: () async {
-                final ok = await PlatformBridge.openUrl(
-                  'mailto:$feedbackEmail?subject=${Uri.encodeComponent('Money Tracker $appVersion feedback')}',
-                );
-                if (!ok && context.mounted) {
-                  await showMessage(
-                    context,
-                    'No email app',
-                    'Install or set up an email app to send feedback.',
-                  );
-                }
-              },
+              leading: Icon(CupertinoIcons.lock_shield, color: t.accent),
+              title: 'Privacy policy',
+              onTap: () => pushPage<void>(context, const PrivacyPolicyPage()),
             ),
+            if (feedbackEmail.isNotEmpty)
+              RowTile(
+                leading: Icon(CupertinoIcons.mail, color: t.accent),
+                title: 'Send feedback',
+                onTap: () async {
+                  final ok = await PlatformBridge.openUrl(
+                    'mailto:$feedbackEmail?subject=${Uri.encodeComponent('Money Tracker $appVersion feedback')}',
+                  );
+                  if (!ok && context.mounted) {
+                    await showMessage(
+                      context,
+                      'No email app',
+                      'Install or set up an email app to send feedback.',
+                    );
+                  }
+                },
+              ),
           ],
         ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────── Privacy policy ───────────────────────────
+
+class PrivacyPolicyPage extends StatelessWidget {
+  const PrivacyPolicyPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final t = context.colors;
+    return SubPage(
+      title: 'Privacy policy',
+      children: [
+        const SizedBox(height: 8),
+        Text('Last updated $privacyPolicyUpdated', style: AppText.sub(t)),
+        for (final (title, body) in privacyPolicy) ...[
+          SectionHeader(title),
+          AppCard(child: Text(body, style: AppText.body(t))),
+        ],
         const SizedBox(height: 24),
       ],
     );

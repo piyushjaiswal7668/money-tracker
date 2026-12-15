@@ -691,14 +691,27 @@ class Repository extends ChangeNotifier {
   }
 
   /// Saves the current value with today's date and adds it to the history.
-  Future<void> updateInvestmentValue(int id, double value) async {
+  /// Saves the real value with today's date. Pass [invested] to also set the
+  /// total put in (for a running SIP, the months added since the last update).
+  Future<void> updateInvestmentValue(
+    int id,
+    double value, {
+    double? invested,
+  }) async {
     if (value < 0 || value.isNaN) {
       throw ValidationException("Value can't be negative.");
+    }
+    if (invested != null && (invested < 0 || invested.isNaN)) {
+      throw ValidationException("Invested can't be negative.");
     }
     await _db.transaction((tx) async {
       await tx.update(
         'investments',
-        {'current_value': value, 'value_updated': today()},
+        {
+          'current_value': value,
+          'value_updated': today(),
+          'invested': ?invested,
+        },
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -707,6 +720,31 @@ class Repository extends ChangeNotifier {
         'date': today(),
         'value': value,
       });
+    });
+    changed();
+  }
+
+  /// Pauses or resumes a SIP. What it built up so far (the estimate) is
+  /// saved first, so the months before the pause still count.
+  Future<void> setInvestmentPaused(int id, bool paused) async {
+    await _db.transaction((tx) async {
+      final r = await tx.query('investments', where: 'id = ?', whereArgs: [id]);
+      if (r.isEmpty) throw ValidationException('That investment was removed.');
+      final i = Investment.fromMap(r.first);
+      final e = estimateInvestment(i, currentMonth());
+      await tx.update(
+        'investments',
+        {
+          'paused': paused ? 1 : 0,
+          if (e != null) ...{
+            'invested': e.invested,
+            'current_value': e.value,
+            'value_updated': today(),
+          },
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
     });
     changed();
   }

@@ -252,4 +252,47 @@ void main() {
       expect(projectInvestment(i, '2026-12', 12), 0);
     });
   });
+
+  group('a running SIP keeps growing until paused', () {
+    Investment sip({bool paused = false, String? until, String? updated}) =>
+        Investment(
+          name: 'SIP',
+          type: 'SIP / Mutual fund',
+          monthly: 1000,
+          invested: 10000,
+          currentValue: 12000,
+          valueUpdated: updated ?? '2026-09-20',
+          growthPct: 0,
+          maturityMonth: until,
+          paused: paused,
+        );
+
+    test('adds the monthly amount for each month since the real value', () {
+      final e = estimateInvestment(sip(), '2026-12')!;
+      expect(e.months, 3);
+      expect(e.invested, 13000);
+      expect(e.value, 15000);
+      expect(worthToday(sip(), '2026-12'), 15000);
+    });
+
+    test('nothing to add when paused, updated this month, or no amount', () {
+      expect(estimateInvestment(sip(paused: true), '2026-12'), isNull);
+      expect(estimateInvestment(sip(updated: '2026-12-02'), '2026-12'), isNull);
+      final empty = Investment(name: 'x', type: 'ULIP', monthly: 500);
+      expect(estimateInvestment(empty, '2026-12'), isNull);
+    });
+
+    test('stops at the end date', () {
+      final e = estimateInvestment(sip(until: '2026-10'), '2026-12')!;
+      expect(e.months, 1);
+      expect(e.invested, 11000);
+    });
+
+    test('a paused SIP projects with nothing added', () {
+      final p = sip(paused: true, updated: '2026-12-01');
+      expect(projectInvestment(p, '2026-12', 12), 12000);
+      final running = sip(updated: '2026-12-01');
+      expect(projectInvestment(running, '2026-12', 12), 24000);
+    });
+  });
 }

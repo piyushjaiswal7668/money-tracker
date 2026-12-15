@@ -274,12 +274,20 @@ class Investment {
     this.maturityMonth,
     this.fromSalary = false,
     this.note = '',
+    this.fundName = '',
+    this.paused = false,
   });
 
   final int? id;
   final String name;
   final String type;
   final double? monthly;
+
+  /// The fund or plan, e.g. "Parag Parikh Flexi Cap – Direct Growth".
+  final String fundName;
+
+  /// A paused SIP stops adding its monthly amount until resumed.
+  final bool paused;
 
   /// Null until the user fills it in (shown as "Add amount", not ₹0).
   final double? invested;
@@ -325,6 +333,8 @@ class Investment {
     'maturity_month': maturityMonth,
     'from_salary': fromSalary ? 1 : 0,
     'note': note,
+    'fund_name': fundName,
+    'paused': paused ? 1 : 0,
   };
 
   factory Investment.fromMap(Map<String, Object?> m) => Investment(
@@ -343,6 +353,8 @@ class Investment {
     maturityMonth: _sn(m['maturity_month']),
     fromSalary: (_in(m['from_salary']) ?? 0) == 1,
     note: _s(m['note']),
+    fundName: _s(m['fund_name']),
+    paused: (_in(m['paused']) ?? 0) == 1,
   );
 }
 

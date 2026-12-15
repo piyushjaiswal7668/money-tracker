@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/paywall.dart';
 import 'epf_screen.dart';
+import 'investment_screen.dart';
 import 'scan_screen.dart';
 import 'wealth_forms.dart';
 
@@ -509,7 +510,7 @@ String? _expected(Investment i) {
   if (g == null || i.amountsMissing && (i.monthly ?? 0) == 0) return null;
   final now = currentMonth();
   final rate = '${g == g.roundToDouble() ? g.toStringAsFixed(0) : g}%';
-  final adding = (i.monthly ?? 0) > 0
+  final adding = (i.monthly ?? 0) > 0 && !i.paused
       ? ', adding ${inr(i.monthly!)} a month'
       : '';
   final m = i.maturityMonth;
@@ -528,15 +529,16 @@ class InvestmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.colors;
-    final repo = context.appRead.repo;
     final i = inv;
     final pct = i.gainPct;
     final head = [
       i.type,
       if (i.startMonth != null) 'since ${fmtMonth(i.startMonth)}',
-      if ((i.monthly ?? 0) > 0) '${inr(i.monthly!)} a month',
+      if ((i.monthly ?? 0) > 0)
+        '${inr(i.monthly!)} a month${i.paused ? ' (paused)' : ''}',
     ].join(' · ');
-    return AppCard(
+    final est = estimateInvestment(i, currentMonth());
+    final card = AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -549,6 +551,8 @@ class InvestmentCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(i.name, style: AppText.title(t)),
+                    if (i.fundName.isNotEmpty)
+                      Text(i.fundName, style: AppText.body(t)),
                     Text(head, style: AppText.sub(t)),
                   ],
                 ),
@@ -590,6 +594,13 @@ class InvestmentCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (est != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              '≈ ${inr(est.value)} today (estimated, ${est.months} ${est.months == 1 ? 'month' : 'months'} added)',
+              style: AppText.body(t),
+            ),
+          ],
           if (_expected(i) case final x?) ...[
             const SizedBox(height: 10),
             Text(x, style: AppText.body(t)),
@@ -611,73 +622,17 @@ class InvestmentCard extends StatelessWidget {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: [
-              SmallButton(
-                'Add money',
-                filled: true,
-                onPressed: () async {
-                  final a = await askAmount(
-                    context,
-                    title: 'Add money to ${i.name}',
-                    message: i.fromSalary
-                        ? 'Adds to invested and worth now. It comes from your salary, so nothing is logged as spending.'
-                        : 'Adds to invested and worth now, and logs an Investments entry.',
-                    initial: i.monthly,
-                  );
-                  if (a == null) return;
-                  final logged = await repo.addMoneyToInvestment(i.id!, a);
-                  if (context.mounted) {
-                    showToast(
-                      context,
-                      logged
-                          ? 'Added ${inr(a)} to ${i.name}.'
-                          : 'Added ${inr(a)} to ${i.name}. It came from salary, so nothing was logged as spending.',
-                    );
-                  }
-                },
-              ),
-              SmallButton(
-                'Update value',
-                onPressed: () async {
-                  final a = await askAmount(
-                    context,
-                    title: 'What is ${i.name} worth now?',
-                    initial: i.currentValue,
-                    allowZero: true,
-                  );
-                  if (a == null) return;
-                  await repo.updateInvestmentValue(i.id!, a);
-                  if (context.mounted) {
-                    showToast(context, '${i.name} is now worth ${inr(a)}.');
-                  }
-                },
-              ),
-              SmallButton(
-                'Edit',
-                onPressed: () => pushPage<void>(
-                  context,
-                  InvestmentForm(editing: i),
-                  fullscreen: true,
-                ),
-              ),
-              SmallButton(
-                'Delete',
-                destructive: true,
-                onPressed: () async {
-                  if (await confirm(
-                    context,
-                    title: 'Delete ${i.name}?',
-                    message:
-                        'Its value history is removed too. Log entries stay.',
-                  )) {
-                    await repo.deleteInvestment(i.id!);
-                  }
-                },
-              ),
-            ],
+            children: investmentActions(context, i),
           ),
         ],
       ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: i.id == null
+          ? null
+          : () => pushPage<void>(context, InvestmentScreen(id: i.id!)),
+      child: card,
     );
   }
 }

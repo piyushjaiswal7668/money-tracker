@@ -1,0 +1,55 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:money_tracker/models/catalog.dart';
+import 'package:money_tracker/privacy_policy.dart';
+import 'package:money_tracker/services/import_template.dart';
+import 'package:money_tracker/services/importer.dart';
+import 'package:money_tracker/state/app_state.dart';
+
+void main() {
+  test('the version shown in the app matches pubspec.yaml', () {
+    final m = RegExp(
+      r'^version:\s*([\d.]+)\+',
+      multiLine: true,
+    ).firstMatch(File('pubspec.yaml').readAsStringSync());
+    expect(appVersion, m![1]);
+  });
+
+  test('the changelog has an entry for this version', () {
+    expect(File('CHANGELOG.md').readAsStringSync(), contains('## $appVersion'));
+  });
+
+  test('PRIVACY.md is the same text as the in-app privacy policy', () {
+    expect(File('PRIVACY.md').readAsStringSync(), privacyPolicyMarkdown());
+  });
+
+  test('the import template imports cleanly', () {
+    final p = parseImportFile(
+      importTemplateName,
+      Uint8List.fromList(utf8.encode(importTemplateCsv())),
+    );
+    expect(p.rows, hasLength(3));
+    expect(p.skipped, 0);
+    final salary = p.rows.first;
+    expect(
+      (salary.kind, salary.amount, salary.category),
+      ('in', 60000.0, 'Salary'),
+    );
+    expect(p.rows[1].amount, 1250.5);
+    expect(p.rows[2].note, 'EMI 3 of 8');
+    for (final r in p.rows) {
+      expect([...outCategories, ...inCategories], contains(r.category));
+    }
+  });
+
+  test('the AI prompt lists every category and the exact columns', () {
+    final prompt = importAiPrompt();
+    for (final c in [...outCategories, ...inCategories]) {
+      expect(prompt, contains(c));
+    }
+    expect(prompt, contains(importColumns.join(',')));
+  });
+}
