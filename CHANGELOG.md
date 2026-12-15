@@ -1,0 +1,27 @@
+# Changelog
+
+Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
+matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
+
+## 1.0.0 — 2026-12-16
+
+First release. Everything in `BUILD_INSTRUCTIONS.md`, plus changes made while
+testing on a real phone:
+
+- **Daily log, Summary, Owed, Loans & SIPs, Bills** tabs, offline, no account.
+- **Import** from CSV / Excel (.csv, .xlsx, .xls, .xlsm); remove an import in one tap.
+- **Export** entries as CSV, PDF month report, backup file, optional Google Drive backup.
+- **Read on this phone**: holdings from screenshots with on-device text recognition;
+  optional "Read with AI" using the user's own key.
+- **EPF passbook import**: the EPFO PDF (one or more years) or screenshots, read
+  on the phone. Grows the EPF balance without adding Log entries (it comes from salary).
+- **Expected returns**: yearly growth, maturity month and "from salary" on
+  investments; net worth projection uses the growth rates.
+- **Bills**: start month, one-time bills, notes; browse past and future months.
+- **Income reminders** (daily or monthly) and an "expected soon" note on the Log.
+- Investment and loan amounts can be left empty until known (shown as "Add amount").
+- Leaving a tab and coming back shows that tab's main page.
+- Personal copy build (`--dart-define=PERSONAL_PRO=true`) with the owner's
+  starting data loaded from Settings; the data file is kept out of git.
+- Database version 3 (repairs databases from early test builds).
+- Release builds keep ML Kit classes so on-device reading works after shrinking.

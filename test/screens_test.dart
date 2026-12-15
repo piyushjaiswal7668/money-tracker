@@ -1,0 +1,294 @@
+// Every screen at 3 phone sizes × light/dark × text scale 1.0/1.3 × every
+// theme, with real data. Any overflow, exception or failed transition fails.
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:money_tracker/app.dart';
+import 'package:money_tracker/data/repository.dart';
+import 'package:money_tracker/models/models.dart';
+import 'package:money_tracker/screens/onboarding_screen.dart';
+import 'package:money_tracker/screens/scan_screen.dart';
+import 'package:money_tracker/screens/settings_pages.dart';
+import 'package:money_tracker/screens/settings_screen.dart';
+import 'package:money_tracker/screens/wealth_forms.dart';
+import 'package:money_tracker/seed_personal.dart';
+import 'package:money_tracker/state/app_state.dart';
+import 'package:money_tracker/theme.dart';
+import 'package:money_tracker/widgets/paywall.dart';
+
+import 'helpers.dart';
+
+const sizes = [Size(360, 640), Size(393, 852), Size(430, 932)];
+
+Future<void> fill(Repository r) async {
+  await loadPersonalSeed(r, seedJson());
+  await r.addEntry(inn(85000, 'Salary', party: 'Employer Private Limited'));
+  await r.addEntry(
+    inn(5000, 'Family money', party: 'Papa', date: '2026-12-05'),
+  );
+  await r.addEntry(
+    out(450, 'Food & eating out', party: 'Swiggy', date: '2026-12-14'),
+  );
+  await r.addEntry(
+    out(
+      12345678,
+      'Shopping',
+      party: 'A very long shop name that keeps going',
+      date: '2026-12-13',
+    ),
+  );
+  await r.addEntry(
+    out(3200, 'Groceries', party: 'Blinkit', date: '2026-11-20'),
+  );
+  await r.addEntry(
+    out(
+      2100,
+      'Fuel',
+      party: 'HP petrol pump',
+      date: '2026-12-02',
+      account: 'Credit card',
+    ),
+  );
+  final inv = (await r.investments()).first.id!;
+  await r.addMoneyToInvestment(inv, 10000);
+  await r.updateInvestmentValue(inv, 10850.5);
+  await r.payEmi((await r.loans()).first.id!);
+  final bills = await r.bills('2026-12');
+  await r.tickBill(bills.first, '2026-12');
+  await r.settleDue((await r.dues()).first.id!, 5000);
+  await r.snapshotNetWorth('2026-11');
+  await r.setSetting('tip_log', '1');
+}
+
+void main() {
+  late AppState state;
+
+  Future<void> boot(
+    WidgetTester tester, {
+    required ThemeId theme,
+    required Brightness b,
+    required double scale,
+    required Size size,
+    bool onboarding = true,
+  }) async {
+    useTestClock();
+    tester.view.physicalSize = size * 3;
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.platformBrightnessTestValue = b;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final r = await openTestRepo();
+    await fill(r);
+    await r.setSetting('backup_nudge_hidden', null);
+    state = await makeState(repo: r, pro: true);
+    if (onboarding) await state.finishOnboarding();
+    await state.chooseTheme(theme: theme, accent: AccentId.theme);
+    await tester.pumpWidget(MoneyTrackerApp(state: state));
+    await tester.pumpAndSettle();
+  }
+
+  /// Scrolls every scrollable on screen to its end so lazily built rows are laid out.
+  Future<void> scrollAll(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      final s = find.byType(Scrollable).hitTestable();
+      if (s.evaluate().isEmpty) return;
+      await tester.drag(s.first, const Offset(0, -700), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  /// Pushes [page] the way the app does and steps through the transition.
+  Future<void> visit(WidgetTester tester, Widget page) async {
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+    final route = CupertinoPageRoute<void>(builder: (_) => page);
+    // ignore: unawaited_futures
+    nav.push(route);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    await scrollAll(tester);
+    nav.pop();
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> everyScreen(WidgetTester tester) async {
+    // Tabs.
+    await scrollAll(tester);
+    for (final tab in ['Summary', 'Owed', 'Loans & SIPs', 'Bills', 'Log']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      await scrollAll(tester);
+      final e = tester.takeException();
+      expect(
+        e,
+        isNull,
+        reason: '$tab: ${e is FlutterError ? e.toStringDeep() : e}',
+      );
+    }
+    // Donut mode.
+    await tester.tap(find.text('Summary').last);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(Scrollable).hitTestable().first,
+      const Offset(0, 6000),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Donut'));
+    await tester.pumpAndSettle();
+    await scrollAll(tester);
+    await tester.tap(find.text('Log').last);
+    await tester.pumpAndSettle();
+    // Settings from the gear, with its real transition.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.gear));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsWidgets);
+    for (final p in <Widget>[
+      const AppearancePage(),
+      const BackupScreen(),
+      const AiSettingsPage(),
+      const ImportPage(),
+      const AccountsPage(),
+      const HelpPage(),
+      const AboutPage(),
+      const LoanForm(),
+      InvestmentForm(editing: (await state.repo.investments()).first),
+      const ScanScreen(),
+    ]) {
+      await visit(tester, p);
+    }
+    await scrollAll(tester);
+    final back = tester.state<NavigatorState>(find.byType(Navigator).last);
+    back.pop();
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    // The Pro sheet.
+    // ignore: unawaited_futures
+    showPaywall(
+      tester.element(find.text('Log').last),
+      reason: 'Free covers 2 loans.',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not now'), findsOneWidget);
+    await tester.ensureVisible(find.text('Not now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  }
+
+  for (final theme in ThemeId.values) {
+    for (final b in Brightness.values) {
+      for (final scale in [1.0, 1.3]) {
+        for (final size in sizes) {
+          testWidgets(
+            '${theme.name} ${b.name} ×$scale ${size.width.toInt()}×${size.height.toInt()}',
+            (tester) async {
+              await boot(tester, theme: theme, b: b, scale: scale, size: size);
+              await everyScreen(tester);
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      }
+    }
+  }
+
+  for (final size in sizes) {
+    testWidgets('welcome screens and lock screen ${size.width.toInt()}', (
+      tester,
+    ) async {
+      await boot(
+        tester,
+        theme: ThemeId.classic,
+        b: Brightness.light,
+        scale: 1.3,
+        size: size,
+        onboarding: false,
+      );
+      expect(find.text('Track every rupee'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start fresh'), findsOneWidget);
+      expect(find.text('Restore a backup'), findsOneWidget);
+      expect(find.text('Restore from Google Drive'), findsOneWidget);
+      await tester.tap(find.text('Start fresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daily log'), findsWidgets);
+      expect(state.onboardingDone, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      final auth = FakeAuth(succeed: false);
+      final r = await openTestRepo();
+      await r.setSetting('lock_enabled', '1');
+      await r.setSetting('onboarding_done', '1');
+      // Locked start-up calls a platform channel; let it finish in real time.
+      state = (await tester.runAsync(() => makeState(repo: r, auth: auth)))!;
+      await tester.pumpWidget(MoneyTrackerApp(state: state));
+      await tester.pumpAndSettle();
+      expect(find.byType(LockScreen), findsOneWidget);
+      auth.succeed = true;
+      await tester.tap(find.text('Unlock'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LockScreen), findsNothing);
+    });
+  }
+
+  testWidgets('leaving a tab and coming back shows its main page again', (
+    tester,
+  ) async {
+    useTestClock();
+    final s = await makeState();
+    await s.finishOnboarding();
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.gear));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.tap(find.text('Summary').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(find.text('Daily log'), findsWidgets);
+    // Tapping the tab you are already on also goes back to its main page.
+    await tester.tap(find.byIcon(CupertinoIcons.gear));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+  });
+
+  testWidgets('free users see the preview banner and fall back to Classic', (
+    tester,
+  ) async {
+    useTestClock();
+    final s = await makeState();
+    await s.finishOnboarding();
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+    // ignore: unawaited_futures
+    nav.push(CupertinoPageRoute<void>(builder: (_) => const AppearancePage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Midnight theme, Pro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Unlock with Pro'), findsOneWidget);
+    expect(s.shownTheme, ThemeId.midnight);
+    s.endPreview();
+    await tester.pumpAndSettle();
+    expect(s.shownTheme, ThemeId.classic);
+    expect(Entry, isNotNull);
+  });
+}

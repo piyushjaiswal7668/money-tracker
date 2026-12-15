@@ -1,0 +1,219 @@
+/// Pure business rules, free of SQL and UI so they are easy to test.
+library;
+
+import 'dart:math' as math;
+
+import '../models/models.dart';
+import '../utils/money.dart';
+
+enum BillStatus { upcoming, overdue, paid }
+
+/// The day a bill is really due this month: a bill due on the 31st is due on
+/// the 30th in a 30-day month and the 28th/29th in February.
+int effectiveDueDay(int dueDay, String month) {
+  final dim = daysInMonth(month);
+  return dueDay > dim ? dim : dueDay;
+}
+
+BillStatus billStatus(Bill b, DateTime now, {String? month}) {
+  if (b.paidThisMonth) return BillStatus.paid;
+  if (month != null && month != ym(now)) {
+    return month.compareTo(ym(now)) < 0
+        ? BillStatus.overdue
+        : BillStatus.upcoming;
+  }
+  final eff = effectiveDueDay(b.dueDay, ym(now));
+  return now.day > eff ? BillStatus.overdue : BillStatus.upcoming;
+}
+
+/// A bill whose end month is before [month] is hidden.
+bool billEnded(Bill b, String month) =>
+    b.endsMonth != null && b.endsMonth!.compareTo(month) < 0;
+
+/// A bill whose start month is after [month] is hidden too.
+bool billNotStarted(Bill b, String month) =>
+    b.startsMonth != null && b.startsMonth!.compareTo(month) > 0;
+
+/// True when [b] shows in [month]: from its start month to its end month.
+bool billActive(Bill b, String month) =>
+    !billEnded(b, month) && !billNotStarted(b, month);
+
+/// Bills paid by card are counted when the card bill is paid, so ticking one
+/// must not add a money-out entry.
+bool billAddsEntry(Bill b) => !b.onCard;
+
+bool dueOverdue(Due d, String todayYmd) =>
+    d.dueDate != null && d.dueDate!.compareTo(todayYmd) < 0 && d.left > 0;
+
+/// Settling adds to `settled`, capped at the total.
+double settleCap(Due d, double amount) =>
+    (d.settled + amount) > d.amount ? d.amount : d.settled + amount;
+
+/// Last EMI month: first EMI + total − 1, or this month + EMIs left − 1.
+String loanLastEmiMonth(Loan l, String thisMonth) {
+  if (l.firstEmiMonth != null && isValidYm(l.firstEmiMonth)) {
+    return addMonths(l.firstEmiMonth!, l.totalEmis - 1);
+  }
+  return addMonths(thisMonth, (l.emisLeft - 1).clamp(0, 100000));
+}
+
+/// "Debt-free by" month: the latest last-EMI month of the active loans.
+String? debtFreeMonth(List<Loan> loans, String thisMonth) {
+  final ends =
+      loans
+          .where((l) => !l.closed)
+          .map((l) => loanLastEmiMonth(l, thisMonth))
+          .toList()
+        ..sort();
+  return ends.isEmpty ? null : ends.last;
+}
+
+/// What is still owed after k more months, for k = 0..months.
+List<double> debtProjection(List<Loan> loans, int months) => [
+  for (var k = 0; k <= months; k++)
+    loans.fold<double>(0, (s, l) {
+      final left = l.emisLeft - k;
+      return s + (left > 0 ? left * l.emi : 0);
+    }),
+];
+
+/// Months from [from] to [to] (YYYY-MM), never negative.
+int monthsUntil(String from, String to) {
+  final a = from.split('-').map(int.parse).toList();
+  final b = to.split('-').map(int.parse).toList();
+  return math.max(0, (b[0] - a[0]) * 12 + (b[1] - a[1]));
+}
+
+/// [now] plus [monthly] each month, growing at [growthPct] a year
+/// (compounded monthly), after [months] months.
+double projectValue({
+  required double now,
+  required double monthly,
+  required double growthPct,
+  required int months,
+}) {
+  final r = growthPct / 100 / 12;
+  if (r == 0) return now + monthly * months;
+  final f = math.pow(1 + r, months).toDouble();
+  return now * f + monthly * (f - 1) / r;
+}
+
+/// What [i] is expected to be worth [months] from [fromMonth]: it keeps
+/// growing at its rate, and contributions stop at maturity.
+double projectInvestment(Investment i, String fromMonth, int months) {
+  final paying = i.maturityMonth == null
+      ? months
+      : math.min(months, monthsUntil(fromMonth, i.maturityMonth!));
+  final growth = i.growthPct ?? 0;
+  final atStop = projectValue(
+    now: i.worthAmount,
+    monthly: i.monthly ?? 0,
+    growthPct: growth,
+    months: paying,
+  );
+  if (i.maturityMonth != null && months > paying) return atStop; // paid out
+  return projectValue(
+    now: atStop,
+    monthly: 0,
+    growthPct: growth,
+    months: months - paying,
+  );
+}
+
+/// All investments over the next [months] months (index 0 = now).
+List<double> portfolioProjection(
+  List<Investment> invs,
+  String fromMonth,
+  int months,
+) => [
+  for (var k = 0; k <= months; k++)
+    invs.fold<double>(0, (s, i) => s + projectInvestment(i, fromMonth, k)),
+];
+
+/// Savings growing by the monthly amount, with no market growth assumed.
+List<double> savingsProjection(double now, double monthly, int months) => [
+  for (var k = 0; k <= months; k++) now + monthly * k,
+];
+
+double totalOwed(List<Loan> loans) =>
+    loans.fold<double>(0, (s, l) => s + l.leftToPay);
+
+double totalWorth(List<Investment> invs) =>
+    invs.fold<double>(0, (s, i) => s + i.worthAmount);
+
+double totalMonthlyInvest(List<Investment> invs) =>
+    invs.fold<double>(0, (s, i) => s + (i.monthly ?? 0));
+
+/// Validation shared by the forms and the repository.
+void validateEntry(Entry e) {
+  if (e.kind != 'in' && e.kind != 'out') {
+    throw ValidationException('Pick money in or money out.');
+  }
+  if (!(e.amount > 0) || e.amount.isInfinite) {
+    throw ValidationException('Enter an amount greater than ₹0.');
+  }
+  if (!isValidYmd(e.date)) throw ValidationException('Pick a valid date.');
+  if (e.category.trim().isEmpty) throw ValidationException('Pick a category.');
+}
+
+void validateBill(Bill b) {
+  if (b.name.trim().isEmpty) throw ValidationException('Give the bill a name.');
+  if (!(b.amount > 0)) {
+    throw ValidationException('Enter an amount greater than ₹0.');
+  }
+  if (b.dueDay < 1 || b.dueDay > 31) {
+    throw ValidationException('Due day must be between 1 and 31.');
+  }
+  if (b.endsMonth != null && !isValidYm(b.endsMonth)) {
+    throw ValidationException('End month must look like 2027-06.');
+  }
+}
+
+void validateDue(Due d) {
+  if (d.person.trim().isEmpty) throw ValidationException('Enter a name.');
+  if (!(d.amount > 0)) {
+    throw ValidationException('Enter an amount greater than ₹0.');
+  }
+  if (d.direction != 'they_owe' && d.direction != 'i_owe') {
+    throw ValidationException('Pick who owes whom.');
+  }
+  if (d.dueDate != null && !isValidYmd(d.dueDate)) {
+    throw ValidationException('Pick a valid due date.');
+  }
+}
+
+void validateLoan(Loan l) {
+  if (l.name.trim().isEmpty) throw ValidationException('Give the loan a name.');
+  if (!(l.emi > 0)) throw ValidationException('Enter an EMI greater than ₹0.');
+  if (l.totalEmis < 1) {
+    throw ValidationException('Total EMIs must be at least 1.');
+  }
+  if (l.emisPaid < 0) throw ValidationException("EMIs paid can't be negative.");
+  if (l.emisPaid > l.totalEmis) {
+    throw ValidationException("EMIs paid can't be more than total EMIs.");
+  }
+  if (l.principal != null && l.principal! < 0) {
+    throw ValidationException("Loan amount can't be negative.");
+  }
+  if (l.emiDay != null && (l.emiDay! < 1 || l.emiDay! > 31)) {
+    throw ValidationException('EMI day must be between 1 and 31.');
+  }
+  if (l.firstEmiMonth != null && !isValidYm(l.firstEmiMonth)) {
+    throw ValidationException('First EMI must look like 2026-02.');
+  }
+}
+
+void validateInvestment(Investment i) {
+  if (i.name.trim().isEmpty) {
+    throw ValidationException('Give the investment a name.');
+  }
+  if ((i.invested ?? 0) < 0 || (i.currentValue ?? 0) < 0) {
+    throw ValidationException("Amounts can't be negative.");
+  }
+  if (i.monthly != null && i.monthly! < 0) {
+    throw ValidationException("Monthly amount can't be negative.");
+  }
+  if (i.startMonth != null && !isValidYm(i.startMonth)) {
+    throw ValidationException('Start month must look like 2024-04.');
+  }
+}

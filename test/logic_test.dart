@@ -1,0 +1,255 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:money_tracker/data/logic.dart';
+import 'package:money_tracker/models/catalog.dart';
+import 'package:money_tracker/models/models.dart';
+import 'package:money_tracker/utils/money.dart';
+
+import 'helpers.dart';
+
+Bill bill(
+  int day, {
+  String paidWith = 'Bank',
+  String? ends,
+  bool paid = false,
+}) => Bill(
+  name: 'Rent',
+  amount: 1000,
+  dueDay: day,
+  category: 'Rent',
+  paidWith: paidWith,
+  endsMonth: ends,
+  paidThisMonth: paid,
+);
+
+Loan loan({
+  int total = 24,
+  int paid = 11,
+  String? first,
+  double emi = 1000,
+  double? principal,
+}) => Loan(
+  name: 'L',
+  type: 'personal',
+  emi: emi,
+  totalEmis: total,
+  emisPaid: paid,
+  firstEmiMonth: first,
+  principal: principal,
+);
+
+void main() {
+  setUp(useTestClock);
+
+  group('money formatting', () {
+    test('Indian grouping, rounding and negatives', () {
+      expect(inr(0), '₹0');
+      expect(inr(1234567), '₹12,34,567');
+      expect(inr(99.6), '₹100');
+      expect(inr(-2500), '−₹2,500');
+      expect(inr2(1234.5), '₹1,234.50');
+      expect(inr2(1234), '₹1,234');
+      expect(signedInr(500), '+₹500');
+      expect(signedInr(-500), '−₹500');
+    });
+
+    test('parseAmount reads rupee text', () {
+      expect(parseAmount('₹1,23,456.50'), 123456.5);
+      expect(parseAmount('Rs. 2,000'), 2000);
+      expect(parseAmount('(450)'), -450);
+      expect(parseAmount('1,200 Dr'), -1200);
+      expect(parseAmount('1,200 Cr'), 1200);
+      expect(parseAmount('abc'), isNull);
+      expect(parseAmount(''), isNull);
+    });
+
+    test('dates use the phone clock, never UTC', () {
+      useTestClock(DateTime(2026, 12, 31, 23, 50));
+      expect(today(), '2026-12-31');
+      expect(currentMonth(), '2026-12');
+    });
+
+    test('month helpers', () {
+      expect(addMonths('2026-11', 2), '2027-01');
+      expect(addMonths('2026-01', -1), '2025-12');
+      expect(daysInMonth('2028-02'), 29);
+      expect(daysInMonth('2027-02'), 28);
+      expect(fmtMonth('2026-12'), 'Dec 2026');
+      expect(monthsBetween('2026-12', '2027-03'), 3);
+      expect(isValidYmd('2026-02-30'), isFalse);
+      expect(isValidYmd('2026-02-28'), isTrue);
+    });
+  });
+
+  group('bills', () {
+    test('overdue only after the due day, unpaid', () {
+      expect(billStatus(bill(14), testNow), BillStatus.overdue);
+      expect(billStatus(bill(15), testNow), BillStatus.upcoming);
+      expect(billStatus(bill(20), testNow), BillStatus.upcoming);
+      expect(billStatus(bill(1, paid: true), testNow), BillStatus.paid);
+    });
+
+    test('bills on the 29th–31st fall on the last day of short months', () {
+      expect(effectiveDueDay(31, '2027-02'), 28);
+      expect(effectiveDueDay(30, '2028-02'), 29);
+      expect(effectiveDueDay(31, '2027-04'), 30);
+      expect(effectiveDueDay(31, '2027-01'), 31);
+      // 28 Feb 2027: a bill due on the 31st is due today, not overdue.
+      expect(billStatus(bill(31), DateTime(2027, 2, 28)), BillStatus.upcoming);
+      // 30 Apr: due on the 31st means due on the 30th.
+      expect(billStatus(bill(31), DateTime(2027, 4, 30)), BillStatus.upcoming);
+      expect(billStatus(bill(29), DateTime(2027, 3, 1)), BillStatus.upcoming);
+    });
+
+    test('ended bills are hidden after their end month', () {
+      expect(billEnded(bill(1, ends: '2026-11'), '2026-12'), isTrue);
+      expect(billEnded(bill(1, ends: '2026-12'), '2026-12'), isFalse);
+      expect(billEnded(bill(1), '2030-01'), isFalse);
+    });
+
+    test('card bills never add a log entry', () {
+      expect(billAddsEntry(bill(1, paidWith: 'Credit card')), isFalse);
+      for (final w in ['Bank', 'Cash', 'UPI']) {
+        expect(billAddsEntry(bill(1, paidWith: w)), isTrue);
+      }
+    });
+  });
+
+  group('owed money', () {
+    test('settling is capped at the total', () {
+      final d = Due(
+        person: 'A',
+        direction: 'they_owe',
+        amount: 1000,
+        settled: 700,
+      );
+      expect(settleCap(d, 500), 1000);
+      expect(settleCap(d, 100), 800);
+    });
+
+    test('overdue when past the date and not settled', () {
+      final d = Due(
+        person: 'A',
+        direction: 'i_owe',
+        amount: 1000,
+        dueDate: '2026-12-01',
+      );
+      expect(dueOverdue(d, today()), isTrue);
+      final done = Due(
+        person: 'A',
+        direction: 'i_owe',
+        amount: 1000,
+        settled: 1000,
+        dueDate: '2026-12-01',
+      );
+      expect(dueOverdue(done, today()), isFalse);
+    });
+  });
+
+  group('loans', () {
+    test('last EMI from the first EMI month, or from this month', () {
+      expect(loanLastEmiMonth(loan(first: '2026-02'), '2026-12'), '2028-01');
+      expect(loanLastEmiMonth(loan(total: 24, paid: 11), '2026-12'), '2027-12');
+    });
+
+    test('totals, interest and debt-free month', () {
+      final l = loan(total: 24, paid: 11, emi: 24011, principal: 500000);
+      expect(l.emisLeft, 13);
+      expect(l.leftToPay, 13 * 24011);
+      expect(l.paidSoFar, 11 * 24011);
+      expect(l.interest, 24 * 24011 - 500000);
+      final a = loan(first: '2026-02');
+      final b = loan(first: '2026-09', total: 60, paid: 4);
+      expect(debtFreeMonth([a, b], '2026-12'), '2031-08');
+      expect(debtFreeMonth([loan(paid: 24)], '2026-12'), isNull);
+    });
+
+    test('debt falls and savings rise in the projection', () {
+      final d = debtProjection([loan(total: 3, paid: 1, emi: 100)], 3);
+      expect(d, [200, 100, 0, 0]);
+      expect(savingsProjection(1000, 500, 2), [1000, 1500, 2000]);
+    });
+
+    test('loan type guessed from the name', () {
+      expect(guessLoanType('SBI home loan'), 'home');
+      expect(guessLoanType('Activa EMI'), 'bike');
+      expect(guessLoanType('iPhone EMI'), 'gadget');
+      expect(guessLoanType('Car loan'), 'car');
+    });
+  });
+
+  group('validation', () {
+    test('entries', () {
+      expect(
+        () => validateEntry(out(0, 'Food')),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(
+        () => validateEntry(
+          Entry(kind: 'out', amount: 10, category: 'Food', date: '2026-13-01'),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+      validateEntry(out(10, 'Food'));
+    });
+
+    test('bills need a day 1–31', () {
+      expect(() => validateBill(bill(0)), throwsA(isA<ValidationException>()));
+      expect(() => validateBill(bill(32)), throwsA(isA<ValidationException>()));
+      validateBill(bill(31));
+    });
+
+    test('EMIs paid can’t be more than total EMIs', () {
+      expect(
+        () => validateLoan(loan(total: 5, paid: 6)),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            "EMIs paid can't be more than total EMIs.",
+          ),
+        ),
+      );
+    });
+  });
+
+  group('expected returns', () {
+    test('no growth just adds the monthly amounts', () {
+      expect(
+        projectValue(now: 1000, monthly: 100, growthPct: 0, months: 12),
+        2200,
+      );
+    });
+
+    test('8.25 % a year compounds monthly', () {
+      final v = projectValue(
+        now: 100000,
+        monthly: 0,
+        growthPct: 8.25,
+        months: 12,
+      );
+      expect(v, closeTo(108569.21, 0.01));
+    });
+
+    test('contributions stop and the value is paid out at maturity', () {
+      final i = Investment(
+        name: 'EPF',
+        type: 'PPF / EPF / NPS',
+        invested: 1000,
+        currentValue: 1000,
+        monthly: 100,
+        growthPct: 0,
+        maturityMonth: '2027-06',
+      );
+      expect(monthsUntil('2026-12', '2027-06'), 6);
+      expect(projectInvestment(i, '2026-12', 3), 1300);
+      expect(projectInvestment(i, '2026-12', 6), 1600);
+      expect(projectInvestment(i, '2026-12', 24), 1600);
+      expect(monthsUntil('2027-06', '2026-12'), 0);
+    });
+
+    test('an investment with no amounts yet projects nothing', () {
+      final i = Investment(name: 'ULIP', type: 'ULIP', growthPct: 10);
+      expect(projectInvestment(i, '2026-12', 12), 0);
+    });
+  });
+}

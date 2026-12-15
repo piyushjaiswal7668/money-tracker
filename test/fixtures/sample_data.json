@@ -1,0 +1,327 @@
+{
+  "about": "Made-up sample with the same shape as the owner's personal starting data. Used by tests. Amounts in INR. Months are YYYY-MM. null means fill in later.",
+  "balances_on_2026_12_15": {
+    "bank": 10000,
+    "cash": 5000,
+    "expected_soon": [
+      {
+        "what": "Refund expected",
+        "amount": 8000,
+        "by": "2026-12-18"
+      },
+      {
+        "what": "Money from a sale",
+        "amount": 6000,
+        "by": "2026-12-19"
+      }
+    ]
+  },
+  "income": [
+    {
+      "name": "Salary",
+      "amount": 60000,
+      "day": 1,
+      "from": "Employer",
+      "account": "Bank",
+      "category": "Salary"
+    },
+    {
+      "name": "Family money",
+      "amount": 500,
+      "frequency": "daily",
+      "from": "Parents",
+      "account": "Bank",
+      "category": "Family"
+    }
+  ],
+  "bills_monthly": [
+    {
+      "name": "Personal loan EMI (big)",
+      "amount": 21000,
+      "due_day": 5,
+      "category": "EMI",
+      "paid_with": "Bank",
+      "starts_month": null,
+      "ends_month": "2028-01"
+    },
+    {
+      "name": "Personal loan EMI (small)",
+      "amount": 8000,
+      "due_day": 5,
+      "category": "EMI",
+      "paid_with": "Bank",
+      "starts_month": null,
+      "ends_month": "2027-08"
+    },
+    {
+      "name": "Car loan EMI",
+      "amount": 18000,
+      "due_day": 5,
+      "category": "EMI",
+      "paid_with": "Bank",
+      "starts_month": null,
+      "ends_month": "2031-08"
+    },
+    {
+      "name": "Card A EMI",
+      "amount": 15000,
+      "due_day": 30,
+      "category": "Credit card bill",
+      "paid_with": "Bank",
+      "starts_month": "2027-01",
+      "ends_month": "2027-06"
+    },
+    {
+      "name": "ULIP 1",
+      "amount": 4000,
+      "due_day": 1,
+      "category": "Investments",
+      "paid_with": "Credit card",
+      "starts_month": null,
+      "ends_month": null
+    },
+    {
+      "name": "ULIP 2",
+      "amount": 3000,
+      "due_day": 23,
+      "category": "Investments",
+      "paid_with": "Credit card",
+      "starts_month": null,
+      "ends_month": null
+    },
+    {
+      "name": "Term insurance",
+      "amount": 1500,
+      "due_day": 10,
+      "category": "Insurance",
+      "paid_with": "Credit card",
+      "starts_month": null,
+      "ends_month": null
+    },
+    {
+      "name": "Electricity",
+      "amount": 1800,
+      "due_day": 8,
+      "category": "Electricity",
+      "paid_with": "Credit card",
+      "starts_month": null,
+      "ends_month": null
+    },
+    {
+      "name": "SIP 1",
+      "amount": 1000,
+      "due_day": 5,
+      "category": "Investments",
+      "paid_with": "Bank",
+      "starts_month": "2027-03",
+      "ends_month": null,
+      "note": "Paused for Jan and Feb 2027"
+    },
+    {
+      "name": "SIP 2",
+      "amount": 1000,
+      "due_day": 8,
+      "category": "Investments",
+      "paid_with": "Bank",
+      "starts_month": "2027-03",
+      "ends_month": null,
+      "note": "Paused for Jan and Feb 2027"
+    }
+  ],
+  "bills_one_time": [
+    {
+      "name": "Card A bill",
+      "amount": 5000,
+      "due_date": "2026-12-30",
+      "category": "Credit card bill",
+      "paid_with": "Bank"
+    },
+    {
+      "name": "Card B bill",
+      "amount": 12000,
+      "due_date": "2027-01-03",
+      "category": "Credit card bill",
+      "paid_with": "Bank"
+    },
+    {
+      "name": "Card C bill",
+      "amount": 20000,
+      "due_date": "2027-01-08",
+      "category": "Credit card bill",
+      "paid_with": "Bank",
+      "note": "Pay in full; convert to EMI if needed"
+    },
+    {
+      "name": "Card D bill (1)",
+      "amount": 6000,
+      "due_date": "2027-01-26",
+      "category": "Credit card bill",
+      "paid_with": "Bank"
+    },
+    {
+      "name": "Card D bill (2)",
+      "amount": 8000,
+      "due_date": "2027-01-26",
+      "category": "Credit card bill",
+      "paid_with": "Bank"
+    },
+    {
+      "name": "LIC premium",
+      "amount": 9000,
+      "due_date": "2027-01-27",
+      "category": "Insurance",
+      "paid_with": "Bank",
+      "note": "Every 6 months; next on 2027-07-27"
+    },
+    {
+      "name": "LIC premium",
+      "amount": 9000,
+      "due_date": "2027-07-27",
+      "category": "Insurance",
+      "paid_with": "Bank"
+    }
+  ],
+  "monthly_budget": [
+    {
+      "name": "Groceries",
+      "amount": 4000,
+      "category": "Groceries",
+      "paid_with": "Credit card"
+    },
+    {
+      "name": "Personal spending",
+      "amount": 2000,
+      "category": "Personal",
+      "paid_with": "Cash"
+    }
+  ],
+  "loans": [
+    {
+      "name": "Cred loan (big)",
+      "type": "personal",
+      "principal": 400000,
+      "emi": 21000,
+      "total_emis": 24,
+      "emis_paid": 11,
+      "first_emi_month": "2026-02",
+      "emi_day": 5
+    },
+    {
+      "name": "Car loan",
+      "type": "car",
+      "principal": null,
+      "emi": 18000,
+      "total_emis": 60,
+      "emis_paid": 4,
+      "first_emi_month": "2026-09",
+      "emi_day": 5,
+      "note": "Car cost ₹8,00,000. Loan amount still to be filled in"
+    },
+    {
+      "name": "Personal loan (small)",
+      "type": "personal",
+      "principal": 70000,
+      "emi": 8000,
+      "total_emis": 8,
+      "emis_paid": 0,
+      "first_emi_month": "2027-01",
+      "emi_day": 5,
+      "note": "Only the 8 EMIs left are known; fix total and paid in the app"
+    },
+    {
+      "name": "Card A EMI",
+      "type": "card",
+      "principal": null,
+      "emi": 15000,
+      "total_emis": 6,
+      "emis_paid": 0,
+      "first_emi_month": "2027-01",
+      "emi_day": 30
+    }
+  ],
+  "investments": [
+    {
+      "name": "ULIP 1",
+      "type": "ULIP",
+      "monthly": 4000,
+      "invested": null,
+      "current_value": null
+    },
+    {
+      "name": "ULIP 2",
+      "type": "ULIP",
+      "monthly": 3000,
+      "invested": null,
+      "current_value": null
+    },
+    {
+      "name": "Mutual fund SIPs",
+      "type": "SIP / Mutual fund",
+      "monthly": 2000,
+      "invested": null,
+      "current_value": null,
+      "note": "Paused Jan–Feb 2027"
+    },
+    {
+      "name": "LIC policy",
+      "type": "Insurance (LIC)",
+      "monthly": null,
+      "premium": 9000,
+      "premium_every_months": 6,
+      "invested": null,
+      "current_value": null
+    }
+  ],
+  "dues": [
+    {
+      "person": "Friend A",
+      "direction": "i_owe",
+      "amount": 7000,
+      "settled": 0,
+      "due_date": "2027-01-20",
+      "note": "Before the wedding"
+    },
+    {
+      "person": "Friend B",
+      "direction": "they_owe",
+      "amount": 4000,
+      "settled": 0,
+      "due_date": "2027-01-25",
+      "note": "Ask for half first"
+    }
+  ],
+  "shortcuts": [
+    {
+      "label": "Family money",
+      "kind": "in",
+      "category": "Family",
+      "amount": 500,
+      "party": "Parents",
+      "account": "Bank"
+    },
+    {
+      "label": "Salary",
+      "kind": "in",
+      "category": "Salary",
+      "amount": 60000,
+      "party": "Employer",
+      "account": "Bank"
+    },
+    {
+      "label": "Groceries",
+      "kind": "out",
+      "category": "Groceries",
+      "amount": null,
+      "party": "",
+      "account": "Credit card"
+    },
+    {
+      "label": "Personal",
+      "kind": "out",
+      "category": "Personal",
+      "amount": null,
+      "party": "",
+      "account": "Cash"
+    }
+  ]
+}
