@@ -51,20 +51,11 @@ class InvestmentScreen extends StatelessWidget {
   }
 }
 
-/// The month this growth graph and the expected return run to: maturity, or
-/// 10 years from now.
+/// The month this growth graph and the expected return run to: maturity,
+/// else the last payment, else 10 years from now.
 String investmentHorizon(Investment i, String now) {
-  final m = i.maturityMonth;
+  final m = i.maturityMonth ?? i.payUntilMonth;
   return m != null && m.compareTo(now) > 0 ? m : addMonths(now, 120);
-}
-
-/// Money put in from now until [until] (contributions stop at maturity and
-/// while paused).
-double investedBy(Investment i, String now, String until) {
-  final e = estimateInvestment(i, now);
-  final base = e?.invested ?? i.investedAmount;
-  if (i.paused) return base;
-  return base + (i.monthly ?? 0) * monthsUntil(now, until);
 }
 
 class _Body extends StatelessWidget {
@@ -91,7 +82,9 @@ class _Body extends StatelessWidget {
       i.type,
       if (monthly > 0) '${inr(monthly)} a month${i.paused ? ' (paused)' : ''}',
       if (i.startMonth != null) 'started ${fmtMonth(i.startMonth)}',
-      if (i.maturityMonth != null) 'until ${fmtMonth(i.maturityMonth)}',
+      if (i.payUntilMonth != null && monthly > 0)
+        'paying until ${fmtMonth(i.payUntilMonth)}',
+      if (i.maturityMonth != null) 'matures ${fmtMonth(i.maturityMonth)}',
     ];
 
     return Column(
@@ -163,7 +156,7 @@ class _Body extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${e.months} ${e.months == 1 ? 'month' : 'months'} of ${inr(monthly)} added since the real value'
+                  '${e.months == 0 ? 'Payments ended ${fmtMonth(i.payEnd)}; grown' : '${e.months} ${e.months == 1 ? 'month' : 'months'} of ${inr(monthly)} added'} since the real value'
                   '${g != null ? ', growing at ${_rate(g)} a year' : ''}. Update the real value to correct it.',
                   style: AppText.sub(t),
                 ),
@@ -206,7 +199,7 @@ class _Body extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${['At ${_rate(g)} a year', if (monthly > 0 && !i.paused) 'adding ${inr(monthly)} a month${i.maturityMonth != null ? ' until ${fmtMonth(i.maturityMonth)}' : ''}', if (i.paused) 'with nothing added while paused'].join(', ')}. Markets go up and down; this is a guide, not a promise.',
+                      '${['At ${_rate(g)} a year', if (monthly > 0 && !i.paused) 'adding ${inr(monthly)} a month${i.payEnd != null ? ' until ${fmtMonth(i.payEnd)}' : ''}', if (monthly > 0 && !i.paused && i.payUntilMonth != null && i.maturityMonth != null && i.payEnd != i.maturityMonth) 'then growing until it matures in ${fmtMonth(i.maturityMonth)}', if (i.paused) 'with nothing added while paused'].join(', ')}. Markets go up and down; this is a guide, not a promise.',
                       style: AppText.sub(t),
                     ),
                   ],
@@ -243,9 +236,9 @@ int? _daysSince(String? ymdDate) {
 }
 
 /// Real values so far (solid) and the expected path ahead (dashed), with
-/// what's been put in for comparison. Far-off end dates start on the next
-/// [_nearMonths] months so recent values stay readable, with a switch to
-/// see all the way to the end.
+/// what's been put in for comparison. A switch picks how far it runs: the
+/// next [_nearMonths] months (so recent values stay readable), until
+/// payments stop, or until it matures. The shortest is shown first.
 class _GrowthChart extends StatefulWidget {
   const _GrowthChart({
     required this.inv,
@@ -263,7 +256,31 @@ class _GrowthChart extends StatefulWidget {
 const _nearMonths = 60;
 
 class _GrowthChartState extends State<_GrowthChart> {
-  bool _toEnd = false;
+  /// Months ahead the user picked, or null for the shortest range.
+  int? _pick;
+
+  /// The ranges worth offering, shortest first, as (top line, bottom line,
+  /// months ahead).
+  List<(String, String, int)> _ranges(Investment i, String now) {
+    final toEnd = monthsUntil(now, widget.until);
+    final out = <(String, String, int)>[
+      if (toEnd > _nearMonths) ('Next', '5 years', _nearMonths),
+    ];
+    final p = i.payUntilMonth;
+    if (p != null) {
+      final m = monthsUntil(now, p);
+      if (m > 0 && m < toEnd && m != _nearMonths) {
+        out.add(('Paying until', fmtMonth(p), m));
+      }
+    }
+    out.add((
+      i.maturityMonth != null ? 'Matures' : 'Until',
+      fmtMonth(widget.until),
+      toEnd,
+    ));
+    out.sort((a, b) => a.$3.compareTo(b.$3));
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -277,9 +294,8 @@ class _GrowthChartState extends State<_GrowthChart> {
         : (i.startMonth ?? now);
     if (first.compareTo(now) > 0) first = now;
     final past = monthsUntil(first, now);
-    final toEnd = monthsUntil(now, widget.until);
-    final canSwitch = toEnd > _nearMonths;
-    final ahead = canSwitch && !_toEnd ? _nearMonths : toEnd;
+    final ranges = _ranges(i, now);
+    final ahead = ranges.any((r) => r.$3 == _pick) ? _pick! : ranges.first.$3;
     final until = addMonths(now, ahead);
     final n = past + ahead + 1;
 
@@ -318,37 +334,47 @@ class _GrowthChartState extends State<_GrowthChart> {
       for (var k = 0; k < n; k++)
         k == past ||
                 k == n - 1 ||
-                (k % step == 0 &&
-                    (k - past).abs() >= step &&
-                    n - 1 - k >= step)
+                (k % step == 0 && (k - past).abs() >= step && n - 1 - k >= step)
             ? shortMonthYear(addMonths(first, k))
             : '',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (canSwitch) ...[
-          CupertinoSlidingSegmentedControl<bool>(
-            groupValue: _toEnd,
+        if (ranges.length > 1) ...[
+          CupertinoSlidingSegmentedControl<int>(
+            groupValue: ahead,
             backgroundColor: t.fill,
             thumbColor: t.isDark ? const Color(0xFF636366) : t.card,
             children: {
-              for (final (v, label) in [
-                (false, 'Next 5 years'),
-                (true, 'Until ${fmtMonth(widget.until)}'),
-              ])
-                v: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: t.text,
-                      fontWeight: FontWeight.w600,
+              for (final (top, bottom, months) in ranges)
+                months: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$top\n',
+                          style: TextStyle(
+                            color: t.secondaryText,
+                            fontSize: 12,
+                          ),
+                        ),
+                        TextSpan(
+                          text: bottom,
+                          style: TextStyle(
+                            color: t.text,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
+                    textAlign: TextAlign.center,
                   ),
                 ),
             },
-            onValueChanged: (v) => setState(() => _toEnd = v ?? false),
+            onValueChanged: (v) => setState(() => _pick = v),
           ),
           const SizedBox(height: 12),
         ],

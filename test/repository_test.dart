@@ -502,6 +502,49 @@ void main() {
     },
   );
 
+  test(
+    'upgrading from version 3 adds the pay-in end and keeps the rest',
+    () async {
+      final db = await testDbFactory.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false),
+      );
+      await db.transaction((tx) => migrate(tx, 0, 3));
+      final id = await db.insert('investments', {
+        'name': 'ULIP 1',
+        'type': 'ULIP',
+        'monthly': 10000,
+        'maturity_month': '2035-03',
+      });
+      await db.transaction((tx) => migrate(tx, 3, schemaVersion));
+      final i = Investment.fromMap(
+        (await db.query(
+          'investments',
+          where: 'id = ?',
+          whereArgs: [id],
+        )).single,
+      );
+      expect(
+        (i.maturityMonth, i.payUntilMonth, i.payEnd),
+        ('2035-03', null, '2035-03'),
+      );
+      await db.close();
+
+      // And the new date saves and reads back.
+      final saved = await repo.saveInvestment(
+        Investment(
+          name: 'ULIP 2',
+          type: 'ULIP',
+          monthly: 5000,
+          payUntilMonth: '2035-03',
+          maturityMonth: '2045-03',
+        ),
+      );
+      final back = (await repo.investments()).singleWhere((x) => x.id == saved);
+      expect((back.payUntilMonth, back.maturityMonth), ('2035-03', '2045-03'));
+    },
+  );
+
   group('personal starting data', () {
     test(
       'loads every part of the file, with empty values left empty',

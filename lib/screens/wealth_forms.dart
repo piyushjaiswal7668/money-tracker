@@ -285,6 +285,7 @@ class _InvestmentFormState extends State<InvestmentForm> {
         : _pct(widget.editing!.growthPct!),
   );
   late String? _maturity = widget.editing?.maturityMonth;
+  late String? _payUntil = widget.editing?.payUntilMonth;
   late bool _fromSalary = widget.editing?.fromSalary ?? false;
 
   static String _pct(double v) =>
@@ -324,6 +325,7 @@ class _InvestmentFormState extends State<InvestmentForm> {
       startMonth: _start,
       growthPct: double.tryParse(_growth.text.trim()),
       maturityMonth: _maturity,
+      payUntilMonth: _payUntil,
       fromSalary: _fromSalary,
       note: e?.note ?? '',
       fundName: _fund.text.trim(),
@@ -463,10 +465,19 @@ class _InvestmentFormState extends State<InvestmentForm> {
               ),
             ),
             FieldRow(
-              label: 'Invest until',
+              label: 'Pay in until',
+              child: MonthField(
+                value: _payUntil,
+                title: 'Last monthly payment',
+                empty: 'Until maturity',
+                onChanged: (v) => setState(() => _payUntil = v),
+              ),
+            ),
+            FieldRow(
+              label: 'Matures',
               child: MonthField(
                 value: _maturity,
-                title: 'Invest until / matures',
+                title: 'Matures / you withdraw',
                 empty: 'No date',
                 onChanged: (v) => setState(() => _maturity = v),
               ),
@@ -484,11 +495,19 @@ class _InvestmentFormState extends State<InvestmentForm> {
             ),
           ],
         ),
+        if (_payUntil != null)
+          CupertinoButton(
+            onPressed: () => setState(() => _payUntil = null),
+            child: Text(
+              'Pay in until maturity',
+              style: TextStyle(color: t.accentText),
+            ),
+          ),
         if (_maturity != null)
           CupertinoButton(
             onPressed: () => setState(() => _maturity = null),
             child: Text(
-              'Clear end date',
+              'Clear maturity date',
               style: TextStyle(color: t.accentText),
             ),
           ),
@@ -496,6 +515,8 @@ class _InvestmentFormState extends State<InvestmentForm> {
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
             'The card shows what this could grow to at the rate you set. '
+            'Payments stop after "Pay in until"; it keeps growing until it matures '
+            '(e.g. pay in for 10 years, withdraw after 20). '
             'Turn on "From salary" for EPF: money added to it is not counted as spending.',
             style: AppText.sub(t),
           ),

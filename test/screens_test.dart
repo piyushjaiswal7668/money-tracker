@@ -72,6 +72,7 @@ Future<void> fill(Repository r) async {
       valueUpdated: '2026-09-10',
       startMonth: '2025-10',
       growthPct: 12,
+      payUntilMonth: '2035-10',
       maturityMonth: '2045-10',
     ),
   );
@@ -363,9 +364,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     final in5 = 'Expected ${fmtMonth(addMonths(currentMonth(), 60))}';
-    expect(find.text('Next 5 years'), findsOneWidget);
+    expect(find.text('Next\n5 years'), findsOneWidget);
     expect(find.textContaining(in5), findsOneWidget);
-    await tester.tap(find.text('Until Oct 2045'));
+    await tester.tap(find.text('Matures\nOct 2045'));
     await tester.pumpAndSettle();
     expect(find.textContaining(in5), findsNothing);
     expect(find.textContaining('Expected Oct 2045'), findsOneWidget);
@@ -378,8 +379,39 @@ void main() {
       CupertinoPageRoute<void>(builder: (_) => InvestmentScreen(id: near)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Next 5 years'), findsNothing);
+    expect(find.text('Next\n5 years'), findsNothing);
     expect(find.textContaining('Expected Jun 2028'), findsOneWidget);
+    nav.pop();
+    await tester.pumpAndSettle();
+
+    // Pay in for 10 years, withdraw after 20: three ranges.
+    final plan = await s.repo.saveInvestment(
+      Investment(
+        name: 'ULIP 20y',
+        type: 'ULIP',
+        monthly: 5000,
+        invested: 60000,
+        currentValue: 70000,
+        valueUpdated: today(),
+        growthPct: 10,
+        payUntilMonth: '2036-12',
+        maturityMonth: '2046-12',
+      ),
+    );
+    // ignore: unawaited_futures
+    nav.push(
+      CupertinoPageRoute<void>(builder: (_) => InvestmentScreen(id: plan)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Next\n5 years'), findsOneWidget);
+    expect(find.text('Matures\nDec 2046'), findsOneWidget);
+    await tester.tap(find.text('Paying until\nDec 2036'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Expected Dec 2036'), findsOneWidget);
+    expect(
+      find.textContaining('then growing until it matures'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tapping a bill opens it for editing', (tester) async {

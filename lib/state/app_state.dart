@@ -15,7 +15,7 @@ import '../services/secrets.dart';
 import '../theme.dart';
 import '../utils/money.dart';
 
-const String appVersion = '1.3.0';
+const String appVersion = '1.4.0';
 
 /// App-wide state: settings, theme, Pro, lock and services. Loaded before
 /// the first frame so the right theme shows immediately.

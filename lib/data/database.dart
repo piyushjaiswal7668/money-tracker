@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 /// Current schema version. Bump it and add a step to [_migrations] for every
 /// change; never edit an existing step, so phones upgrading from any older
 /// version replay exactly the same history and keep their data.
-const int schemaVersion = 3;
+const int schemaVersion = 4;
 
 /// Tables in dependency order (parents first). Backup/restore uses this list.
 const List<String> backupTables = [
@@ -171,6 +171,9 @@ final List<List<String>> _migrations = [
   ],
   // 2 → 3: see [_repairAndExtend].
   [],
+  // 3 → 4: the last month of payments, when it's before maturity. Added
+  // only if missing, so running it again is safe.
+  [],
 ];
 
 /// Runs migrations [from] → [to] inside the caller's transaction.
@@ -178,6 +181,14 @@ Future<void> migrate(DatabaseExecutor db, int from, int to) async {
   for (var v = from; v < to; v++) {
     if (v == 2) {
       await _repairAndExtend(db);
+      continue;
+    }
+    if (v == 3) {
+      if (!(await _columns(db, 'investments')).containsKey('pay_until_month')) {
+        await db.execute(
+          'ALTER TABLE investments ADD COLUMN pay_until_month TEXT',
+        );
+      }
       continue;
     }
     for (final sql in _migrations[v]) {

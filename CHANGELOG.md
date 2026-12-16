@@ -3,6 +3,21 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.4.0 — 2026-12-16
+
+- **Pay in until / Matures**: an investment can stop taking monthly payments
+  before it matures (e.g. pay in for 10 years, withdraw after 20). Payments
+  stop at "Pay in until"; it keeps growing until "Matures". Leaving "Pay in
+  until" empty pays in until maturity, as before. Paying in can't end after
+  it matures.
+- **Growth graph ranges**: Next 5 years / Paying until … / Matures …, each
+  shown when it applies. "You put in" stops at the pay-in end, and the
+  expected text says when payments stop and when it matures.
+- The estimate for today stops adding payments after the pay-in end but
+  keeps growing.
+- Database version 4 adds the pay-in end; older databases and backups are
+  upgraded on open or restore.
+
 ## 1.3.0 — 2026-12-16
 
 - **Growth graph range**: investments ending more than 5 years away show the

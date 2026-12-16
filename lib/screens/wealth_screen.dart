@@ -512,6 +512,7 @@ String? _expected(Investment i) {
   final rate = '${g == g.roundToDouble() ? g.toStringAsFixed(0) : g}%';
   final adding = (i.monthly ?? 0) > 0 && !i.paused
       ? ', adding ${inr(i.monthly!)} a month'
+            '${i.payUntilMonth != null ? ' until ${fmtMonth(i.payEnd)}' : ''}'
       : '';
   final m = i.maturityMonth;
   if (m != null && m.compareTo(now) > 0) {
@@ -597,7 +598,7 @@ class InvestmentCard extends StatelessWidget {
           if (est != null) ...[
             const SizedBox(height: 8),
             Text(
-              '≈ ${inr(est.value)} today (estimated, ${est.months} ${est.months == 1 ? 'month' : 'months'} added)',
+              '≈ ${inr(est.value)} today (estimated${est.months > 0 ? ', ${est.months} ${est.months == 1 ? 'month' : 'months'} added' : ''})',
               style: AppText.body(t),
             ),
           ],

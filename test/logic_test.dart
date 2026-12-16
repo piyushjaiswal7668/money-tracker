@@ -295,4 +295,83 @@ void main() {
       expect(projectInvestment(running, '2026-12', 12), 24000);
     });
   });
+
+  group('pay in for a while, then keep growing until it matures', () {
+    // Pay ₹1,000 a month at 12% for 10 years, then leave it for 10 more.
+    Investment plan({String? payUntil = '2036-12', String? matures}) =>
+        Investment(
+          name: 'ULIP',
+          type: 'ULIP',
+          monthly: 1000,
+          invested: 0,
+          currentValue: 0,
+          valueUpdated: '2026-12-01',
+          growthPct: 12,
+          payUntilMonth: payUntil,
+          maturityMonth: matures ?? '2046-12',
+        );
+
+    test('payments stop at the pay-in end, growth goes on to maturity', () {
+      final paid = projectValue(
+        now: 0,
+        monthly: 1000,
+        growthPct: 12,
+        months: 120,
+      );
+      final grown = projectValue(
+        now: paid,
+        monthly: 0,
+        growthPct: 12,
+        months: 120,
+      );
+      final i = plan();
+      expect(projectInvestment(i, '2026-12', 120), closeTo(paid, 0.01));
+      expect(projectInvestment(i, '2026-12', 240), closeTo(grown, 0.01));
+      // Matured: no more growth after that.
+      expect(projectInvestment(i, '2026-12', 300), closeTo(grown, 0.01));
+      expect(grown, greaterThan(paid * 3));
+      // What's put in stops at the pay-in end.
+      expect(investedBy(i, '2026-12', '2046-12'), 120000);
+      expect(investedBy(i, '2026-12', '2031-12'), 60000);
+    });
+
+    test('without a pay-in end it pays until maturity, as before', () {
+      final i = plan(payUntil: null);
+      expect(i.payEnd, '2046-12');
+      expect(
+        projectInvestment(i, '2026-12', 240),
+        closeTo(
+          projectValue(now: 0, monthly: 1000, growthPct: 12, months: 240),
+          0.01,
+        ),
+      );
+      expect(investedBy(i, '2026-12', '2046-12'), 240000);
+    });
+
+    test('the estimate for today stops adding at the pay-in end', () {
+      final i = Investment(
+        name: 'ULIP',
+        type: 'ULIP',
+        monthly: 1000,
+        invested: 10000,
+        currentValue: 10000,
+        valueUpdated: '2026-06-10',
+        growthPct: 0,
+        payUntilMonth: '2026-09',
+        maturityMonth: '2036-06',
+      );
+      final e = estimateInvestment(i, '2026-12')!;
+      expect(e.months, 3);
+      expect(e.invested, 13000);
+      expect(e.value, 13000);
+    });
+
+    test("paying in can't end after it matures", () {
+      expect(
+        () => validateInvestment(plan(payUntil: '2047-01')),
+        throwsA(isA<ValidationException>()),
+      );
+      validateInvestment(plan());
+    });
+  });
 }

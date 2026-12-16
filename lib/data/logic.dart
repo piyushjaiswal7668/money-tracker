@@ -99,9 +99,12 @@ double projectValue({
 }
 
 /// An investment that keeps running (a SIP or ULIP that isn't paused): its
-/// monthly amount goes in every month after the value was last updated,
-/// growing at its yearly rate, until maturity.
+/// monthly amount goes in every month after the value was last updated
+/// until payments stop, and it keeps growing at its yearly rate until
+/// maturity. [months] counts the payments added.
 typedef InvestmentEstimate = ({double invested, double value, int months});
+
+String _earlier(String a, String? b) => b != null && b.compareTo(a) < 0 ? b : a;
 
 /// What [i] is likely at in [month], counting the months since its value was
 /// last updated. Null when there's nothing to add (paused, no monthly amount,
@@ -111,20 +114,29 @@ InvestmentEstimate? estimateInvestment(Investment i, String month) {
   if (i.paused || monthly <= 0 || i.amountsMissing) return null;
   final updated = i.valueUpdated;
   if (updated == null || updated.length < 7) return null;
-  var stop = month;
-  final m = i.maturityMonth;
-  if (m != null && m.compareTo(stop) < 0) stop = m;
-  final months = monthsUntil(updated.substring(0, 7), stop);
-  if (months <= 0) return null;
+  final from = updated.substring(0, 7);
+  final growing = monthsUntil(from, _earlier(month, i.maturityMonth));
+  if (growing <= 0) return null;
+  final paying = math.max(
+    0,
+    math.min(growing, monthsUntil(from, _earlier(month, i.payEnd))),
+  );
+  final g = i.growthPct ?? 0;
+  final atStop = projectValue(
+    now: i.worthAmount,
+    monthly: monthly,
+    growthPct: g,
+    months: paying,
+  );
   return (
-    invested: i.investedAmount + monthly * months,
+    invested: i.investedAmount + monthly * paying,
     value: projectValue(
-      now: i.worthAmount,
-      monthly: monthly,
-      growthPct: i.growthPct ?? 0,
-      months: months,
+      now: atStop,
+      monthly: 0,
+      growthPct: g,
+      months: growing - paying,
     ),
-    months: months,
+    months: paying,
   );
 }
 
@@ -132,12 +144,15 @@ InvestmentEstimate? estimateInvestment(Investment i, String month) {
 double worthToday(Investment i, String month) =>
     estimateInvestment(i, month)?.value ?? i.worthAmount;
 
-/// What [i] is expected to be worth [months] from [fromMonth]: it keeps
-/// growing at its rate, and contributions stop at maturity (or while paused).
+/// What [i] is expected to be worth [months] from [fromMonth]: payments go
+/// in until they stop (pay-in end or maturity, never while paused), it keeps
+/// growing at its rate until maturity, and stays there once paid out.
 double projectInvestment(Investment i, String fromMonth, int months) {
-  final paying = i.maturityMonth == null
+  int upTo(String? end) => end == null
       ? months
-      : math.min(months, monthsUntil(fromMonth, i.maturityMonth!));
+      : math.max(0, math.min(months, monthsUntil(fromMonth, end)));
+  final growing = upTo(i.maturityMonth);
+  final paying = math.min(growing, upTo(i.payEnd));
   final growth = i.growthPct ?? 0;
   final atStop = projectValue(
     now: worthToday(i, fromMonth),
@@ -145,13 +160,23 @@ double projectInvestment(Investment i, String fromMonth, int months) {
     growthPct: growth,
     months: paying,
   );
-  if (i.maturityMonth != null && months > paying) return atStop; // paid out
   return projectValue(
     now: atStop,
     monthly: 0,
     growthPct: growth,
-    months: months - paying,
+    months: growing - paying,
   );
+}
+
+/// Money put in from now until [until] (payments stop at the pay-in end or
+/// maturity, and while paused).
+double investedBy(Investment i, String now, String until) {
+  final e = estimateInvestment(i, now);
+  final base = e?.invested ?? i.investedAmount;
+  if (i.paused) return base;
+  final end = i.payEnd;
+  final stop = end != null && end.compareTo(until) < 0 ? end : until;
+  return base + (i.monthly ?? 0) * math.max(0, monthsUntil(now, stop));
 }
 
 /// All investments over the next [months] months (index 0 = now).
@@ -257,5 +282,14 @@ void validateInvestment(Investment i) {
   }
   if (i.startMonth != null && !isValidYm(i.startMonth)) {
     throw ValidationException('Start month must look like 2024-04.');
+  }
+  for (final m in [i.maturityMonth, i.payUntilMonth]) {
+    if (m != null && !isValidYm(m)) {
+      throw ValidationException('Months must look like 2035-03.');
+    }
+  }
+  final p = i.payUntilMonth, m = i.maturityMonth;
+  if (p != null && m != null && p.compareTo(m) > 0) {
+    throw ValidationException('Paying in has to end by the maturity month.');
   }
 }

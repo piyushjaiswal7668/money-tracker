@@ -272,6 +272,7 @@ class Investment {
     this.startMonth,
     this.growthPct,
     this.maturityMonth,
+    this.payUntilMonth,
     this.fromSalary = false,
     this.note = '',
     this.fundName = '',
@@ -301,8 +302,22 @@ class Investment {
   /// Expected growth a year, in percent (e.g. 8.25). Null: not projected.
   final double? growthPct;
 
-  /// YYYY-MM when it matures or pays out (EPF: age 58). Optional.
+  /// YYYY-MM when it matures or pays out (EPF: age 58). Optional. It keeps
+  /// growing until then.
   final String? maturityMonth;
+
+  /// YYYY-MM of the last monthly payment, when that's before maturity (e.g.
+  /// pay in for 10 years, withdraw after 20). Null: pay in until maturity.
+  final String? payUntilMonth;
+
+  /// The month payments stop: the earlier of [payUntilMonth] and
+  /// [maturityMonth]. Null: they don't stop.
+  String? get payEnd {
+    final p = payUntilMonth, m = maturityMonth;
+    if (p == null) return m;
+    if (m == null) return p;
+    return p.compareTo(m) < 0 ? p : m;
+  }
 
   /// Money comes straight from salary (EPF): adding to it logs no spending.
   final bool fromSalary;
@@ -331,6 +346,7 @@ class Investment {
     'start_month': startMonth,
     'growth_pct': growthPct,
     'maturity_month': maturityMonth,
+    'pay_until_month': payUntilMonth,
     'from_salary': fromSalary ? 1 : 0,
     'note': note,
     'fund_name': fundName,
@@ -351,6 +367,7 @@ class Investment {
     startMonth: _sn(m['start_month']),
     growthPct: _dn(m['growth_pct']),
     maturityMonth: _sn(m['maturity_month']),
+    payUntilMonth: _sn(m['pay_until_month']),
     fromSalary: (_in(m['from_salary']) ?? 0) == 1,
     note: _s(m['note']),
     fundName: _s(m['fund_name']),
