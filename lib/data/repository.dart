@@ -416,6 +416,18 @@ class Repository extends ChangeNotifier {
     return id;
   }
 
+  /// Saves changes to a bill. Months already ticked stay ticked.
+  Future<void> updateBill(Bill b) async {
+    validateBill(b);
+    await _db.update(
+      'bills',
+      b.toMap()..remove('id'),
+      where: 'id = ?',
+      whereArgs: [b.id],
+    );
+    changed();
+  }
+
   Future<void> deleteBill(int id) async {
     await _db.delete('bills', where: 'id = ?', whereArgs: [id]);
     changed();

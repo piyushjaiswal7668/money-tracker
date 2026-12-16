@@ -229,46 +229,70 @@ class _BillRow extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            IconTile(categoryStyle(bill.category), semantic: bill.category),
-            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(bill.name, style: AppText.body(t)),
-                  Text(
-                    [
-                      if (bill.oneTime)
-                        'Due ${fmtDate('$month-${effectiveDueDay(bill.dueDay, month).toString().padLeft(2, '0')}')} · one-time'
-                      else
-                        'Due ${ordinal(bill.dueDay)}',
-                      bill.paidWith,
-                      if (bill.endsMonth != null && !bill.oneTime)
-                        'ends ${fmtMonth(bill.endsMonth)}',
-                    ].join(' · '),
-                    style: AppText.sub(t),
+              child: Semantics(
+                button: true,
+                hint: 'Edit bill',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => pushPage<void>(
+                    context,
+                    _BillForm(editing: bill),
+                    fullscreen: true,
                   ),
-                  if (bill.note.isNotEmpty)
-                    Text(bill.note, style: AppText.sub(t)),
-                ],
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 6),
+                      IconTile(
+                        categoryStyle(bill.category),
+                        semantic: bill.category,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(bill.name, style: AppText.body(t)),
+                            Text(
+                              [
+                                if (bill.oneTime)
+                                  'Due ${fmtDate('$month-${effectiveDueDay(bill.dueDay, month).toString().padLeft(2, '0')}')} · one-time'
+                                else
+                                  'Due ${ordinal(bill.dueDay)}',
+                                bill.paidWith,
+                                if (bill.endsMonth != null && !bill.oneTime)
+                                  'ends ${fmtMonth(bill.endsMonth)}',
+                              ].join(' · '),
+                              style: AppText.sub(t),
+                            ),
+                            if (bill.note.isNotEmpty)
+                              Text(bill.note, style: AppText.sub(t)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(inr(bill.amount), style: AppText.amount(t)),
+                          const SizedBox(height: 3),
+                          switch (status) {
+                            BillStatus.paid => const Pill(
+                              'Paid',
+                              kind: PillKind.good,
+                            ),
+                            BillStatus.overdue => const Pill(
+                              'Overdue',
+                              kind: PillKind.bad,
+                            ),
+                            BillStatus.upcoming => const Pill('Upcoming'),
+                          },
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(inr(bill.amount), style: AppText.amount(t)),
-                const SizedBox(height: 3),
-                switch (status) {
-                  BillStatus.paid => const Pill('Paid', kind: PillKind.good),
-                  BillStatus.overdue => const Pill(
-                    'Overdue',
-                    kind: PillKind.bad,
-                  ),
-                  BillStatus.upcoming => const Pill('Upcoming'),
-                },
-              ],
             ),
           ],
         ),
@@ -278,19 +302,29 @@ class _BillRow extends StatelessWidget {
 }
 
 class _BillForm extends StatefulWidget {
-  const _BillForm();
+  const _BillForm({this.editing});
+
+  /// The bill being changed, or null to add a new one.
+  final Bill? editing;
   @override
   State<_BillForm> createState() => _BillFormState();
 }
 
 class _BillFormState extends State<_BillForm> {
-  final _name = TextEditingController();
-  final _amount = TextEditingController();
-  final _day = TextEditingController();
-  String _category = outCategories.first;
-  String _paidWith = 'Bank';
-  String? _ends;
+  late final Bill? _e = widget.editing;
+  late final _name = TextEditingController(text: _e?.name ?? '');
+  late final _amount = TextEditingController(
+    text: _e == null ? '' : _plain(_e.amount),
+  );
+  late final _day = TextEditingController(text: _e?.dueDay.toString() ?? '');
+  late String _category = _e?.category ?? outCategories.first;
+  late String _paidWith = _e?.paidWith ?? 'Bank';
+  late String? _starts = _e?.startsMonth;
+  late String? _ends = _e?.endsMonth;
   String? _error;
+
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   @override
   void dispose() {
@@ -302,18 +336,25 @@ class _BillFormState extends State<_BillForm> {
 
   Future<void> _save() async {
     try {
-      await context.appRead.repo.addBill(
-        Bill(
-          name: _name.text.trim(),
-          amount: readAmount(_amount.text) ?? 0,
-          dueDay: int.tryParse(_day.text) ?? 0,
-          category: _category,
-          paidWith: _paidWith,
-          endsMonth: _ends,
-        ),
+      final repo = context.appRead.repo;
+      final b = Bill(
+        id: _e?.id,
+        name: _name.text.trim(),
+        amount: readAmount(_amount.text) ?? 0,
+        dueDay: int.tryParse(_day.text) ?? 0,
+        category: _category,
+        paidWith: _paidWith,
+        startsMonth: _starts,
+        endsMonth: _ends,
+        note: _e?.note ?? '',
       );
+      if (_e == null) {
+        await repo.addBill(b);
+      } else {
+        await repo.updateBill(b);
+      }
       if (mounted) {
-        showToast(context, 'Bill added.');
+        showToast(context, _e == null ? 'Bill added.' : 'Bill saved.');
         Navigator.of(context).pop();
       }
     } on ValidationException catch (e) {
@@ -325,7 +366,7 @@ class _BillFormState extends State<_BillForm> {
   Widget build(BuildContext context) {
     final t = context.colors;
     return SubPage(
-      title: 'Add a bill',
+      title: _e == null ? 'Add a bill' : 'Edit bill',
       leading: CupertinoButton(
         padding: EdgeInsets.zero,
         onPressed: () => Navigator.of(context).pop(),
@@ -341,7 +382,7 @@ class _BillFormState extends State<_BillForm> {
                 controller: _name,
                 placeholder: 'Name',
                 semanticLabel: 'Bill name',
-                autofocus: true,
+                autofocus: _e == null,
               ),
             ),
             FieldRow(
@@ -398,6 +439,22 @@ class _BillFormState extends State<_BillForm> {
               ),
             ),
             FieldRow(
+              label: 'Starts',
+              child: PickerValue(
+                text: _starts == null ? 'Now' : fmtMonth(_starts),
+                onTap: () async {
+                  final p = (_starts ?? currentMonth()).split('-');
+                  final d = await pickDate(
+                    context,
+                    DateTime(int.parse(p[0]), int.parse(p[1])),
+                    monthOnly: true,
+                    title: 'First month of this bill',
+                  );
+                  if (d != null) setState(() => _starts = ym(d));
+                },
+              ),
+            ),
+            FieldRow(
               label: 'Ends',
               child: PickerValue(
                 text: _ends == null ? 'Never' : fmtMonth(_ends),
@@ -415,6 +472,14 @@ class _BillFormState extends State<_BillForm> {
             ),
           ],
         ),
+        if (_starts != null)
+          CupertinoButton(
+            onPressed: () => setState(() => _starts = null),
+            child: Text(
+              'Clear start month',
+              style: TextStyle(color: t.accentText),
+            ),
+          ),
         if (_ends != null)
           CupertinoButton(
             onPressed: () => setState(() => _ends = null),
@@ -437,7 +502,10 @@ class _BillFormState extends State<_BillForm> {
             child: Text(_error!, style: TextStyle(color: t.moneyOut)),
           ),
         const SizedBox(height: 14),
-        PrimaryButton('Add bill', onPressed: _save),
+        PrimaryButton(
+          _e == null ? 'Add bill' : 'Save changes',
+          onPressed: _save,
+        ),
       ],
     );
   }

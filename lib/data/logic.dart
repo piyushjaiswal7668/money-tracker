@@ -201,6 +201,14 @@ void validateBill(Bill b) {
   if (b.endsMonth != null && !isValidYm(b.endsMonth)) {
     throw ValidationException('End month must look like 2027-06.');
   }
+  if (b.startsMonth != null && !isValidYm(b.startsMonth)) {
+    throw ValidationException('Start month must look like 2027-01.');
+  }
+  if (b.startsMonth != null &&
+      b.endsMonth != null &&
+      b.endsMonth!.compareTo(b.startsMonth!) < 0) {
+    throw ValidationException('The bill can’t end before it starts.');
+  }
 }
 
 void validateDue(Due d) {

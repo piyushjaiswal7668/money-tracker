@@ -107,6 +107,59 @@ void main() {
     expect((await repo.bills('2026-12')).map((b) => b.name), ['Now']);
   });
 
+  test('editing a bill keeps its months, note and ticks', () async {
+    final id = await repo.addBill(
+      Bill(
+        name: 'Card EMI',
+        amount: 20000,
+        dueDay: 30,
+        category: 'Credit card bill',
+        paidWith: 'Bank',
+        startsMonth: '2027-01',
+        endsMonth: '2027-06',
+        note: 'six months',
+      ),
+    );
+    final jan = (await repo.bills('2027-01')).single;
+    await repo.tickBill(jan, '2027-01');
+    await repo.updateBill(
+      Bill(
+        id: id,
+        name: 'Card EMI',
+        amount: 17800,
+        dueDay: 30,
+        category: 'Credit card bill',
+        paidWith: 'Bank',
+        startsMonth: jan.startsMonth,
+        endsMonth: jan.endsMonth,
+        note: jan.note,
+      ),
+    );
+    expect(await repo.bills('2026-12'), isEmpty);
+    final b = (await repo.bills('2027-01')).single;
+    expect(b.amount, 17800);
+    expect(
+      (b.startsMonth, b.endsMonth, b.note),
+      ('2027-01', '2027-06', 'six months'),
+    );
+    expect(b.paidThisMonth, isTrue);
+    expect(
+      () => repo.updateBill(
+        Bill(
+          id: id,
+          name: 'Card EMI',
+          amount: 1,
+          dueDay: 30,
+          category: 'Rent',
+          paidWith: 'Bank',
+          startsMonth: '2027-06',
+          endsMonth: '2027-01',
+        ),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
   test('settling is capped and logs the matching entry', () async {
     final id = await repo.addDue(
       Due(person: 'Ravi', direction: 'they_owe', amount: 10000),

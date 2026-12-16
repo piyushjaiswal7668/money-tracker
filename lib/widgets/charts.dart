@@ -505,28 +505,42 @@ String _compact(double v) {
 
 /// Legend row: coloured dash, label, bold amount.
 class LegendRow extends StatelessWidget {
-  const LegendRow({super.key, required this.items});
+  const LegendRow({super.key, required this.items, this.dashed = const {}});
   final List<(Color, String, String)> items;
+
+  /// Indexes of [items] whose line is dashed on the chart.
+  final Set<int> dashed;
   @override
   Widget build(BuildContext context) {
     final t = context.colors;
+    Widget dash(Color c, double w) => Container(
+      width: w,
+      height: 3,
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
     return Wrap(
       spacing: 16,
       runSpacing: 6,
       children: [
-        for (final (c, label, value) in items)
+        for (final (k, (c, label, value)) in items.indexed)
           Text.rich(
             TextSpan(
               children: [
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
-                  child: Container(
-                    width: 14,
-                    height: 3,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      color: c,
-                      borderRadius: BorderRadius.circular(2),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SizedBox(
+                      width: 14,
+                      child: dashed.contains(k)
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [dash(c, 5), dash(c, 5)],
+                            )
+                          : dash(c, 14),
                     ),
                   ),
                 ),

@@ -3,6 +3,15 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.2.0 — 2026-12-16
+
+- **Edit a bill**: tap a bill to change its name, amount, due day, category,
+  how it's paid, and its new **Starts** / **Ends** months. Months already
+  ticked stay ticked. A bill can't end before it starts.
+- **Investment page**: with no amounts yet, the graph and expected value ask
+  for them instead of starting from ₹0. A line asks for the start month when
+  it's missing. Dashed legend marks for the expected and put-in lines.
+
 ## 1.1.0 — 2026-12-16
 
 - **Investment page**: tap an investment to see invested, worth now, return so

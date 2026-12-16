@@ -136,6 +136,11 @@ class _Body extends StatelessWidget {
                     : 'Real value from ${fmtDate(i.valueUpdated)}.',
                 style: AppText.sub(t),
               ),
+              if (i.startMonth == null)
+                Text(
+                  'Add the month you started in Edit.',
+                  style: AppText.sub(t).copyWith(color: t.accentText),
+                ),
             ],
           ),
         ),
@@ -176,9 +181,13 @@ class _Body extends StatelessWidget {
           ),
         const SectionHeader('Expected'),
         AppCard(
-          child: g == null
+          child: i.amountsMissing || g == null
               ? Text(
-                  'Set the growth you expect a year (Edit) to see what this may reach.',
+                  i.amountsMissing
+                      ? 'Add what you’ve invested and what it’s worth now'
+                            '${g == null ? ', and the growth you expect a year,' : ''}'
+                            ' (Edit) to see what this may reach.'
+                      : 'Set the growth you expect a year (Edit) to see what this may reach.',
                   style: AppText.body(t),
                 )
               : Column(
@@ -281,8 +290,12 @@ class _GrowthChart extends StatelessWidget {
       for (var k = 0; k <= ahead; k++) investedBy(i, now, addMonths(now, k)),
     ];
 
-    if (i.amountsMissing && (i.monthly ?? 0) == 0) {
-      return Text('Add the amounts to see a graph.', style: AppText.sub(t));
+    // Without the real amounts the graph would start from ₹0 and mislead.
+    if (i.amountsMissing) {
+      return Text(
+        'Add what you’ve invested and what it’s worth now (Edit or Update value) to see the graph.',
+        style: AppText.body(t),
+      );
     }
 
     final step = math.max(1, (n / 4).ceil());
@@ -330,6 +343,7 @@ class _GrowthChart extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         LegendRow(
+          dashed: const {1, 2},
           items: [
             (t.moneyIn, 'Value now', inr(worthToday(i, now))),
             if (ahead > 0)

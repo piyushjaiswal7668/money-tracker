@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_tracker/app.dart';
 import 'package:money_tracker/data/repository.dart';
+import 'package:money_tracker/models/catalog.dart';
 import 'package:money_tracker/models/models.dart';
 import 'package:money_tracker/screens/epf_screen.dart';
 import 'package:money_tracker/screens/investment_screen.dart';
@@ -15,6 +16,7 @@ import 'package:money_tracker/screens/wealth_forms.dart';
 import 'package:money_tracker/seed_personal.dart';
 import 'package:money_tracker/state/app_state.dart';
 import 'package:money_tracker/theme.dart';
+import 'package:money_tracker/utils/money.dart';
 import 'package:money_tracker/widgets/paywall.dart';
 
 import 'helpers.dart';
@@ -303,6 +305,67 @@ void main() {
     await tester.tap(find.text('Log').last);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsNothing);
+  });
+
+  testWidgets('an investment without amounts shows no made-up graph', (
+    tester,
+  ) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    final id = await s.repo.saveInvestment(
+      Investment(
+        name: 'New SIP',
+        type: 'SIP / Mutual fund',
+        monthly: 2000,
+        growthPct: 12,
+      ),
+    );
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+    // ignore: unawaited_futures
+    nav.push(
+      CupertinoPageRoute<void>(builder: (_) => InvestmentScreen(id: id)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Value now'), findsNothing);
+    expect(find.textContaining('to see the graph'), findsOneWidget);
+    expect(find.textContaining('to see what this may reach'), findsOneWidget);
+    expect(find.text('Add the month you started in Edit.'), findsOneWidget);
+  });
+
+  testWidgets('tapping a bill opens it for editing', (tester) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    await s.repo.addBill(
+      Bill(
+        name: 'Gym',
+        amount: 1500,
+        dueDay: 5,
+        category: outCategories.first,
+        paidWith: 'Bank',
+      ),
+    );
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bills').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit bill'), findsOneWidget);
+    final amount = find.byWidgetPredicate(
+      (w) =>
+          w is EditableText && w.controller.text.replaceAll(',', '') == '1500',
+    );
+    expect(amount, findsOneWidget);
+    await tester.enterText(amount, '1200');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    final b = (await s.repo.bills(currentMonth())).single;
+    expect((b.name, b.amount, b.dueDay), ('Gym', 1200, 5));
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('free users see the preview banner and fall back to Classic', (
