@@ -193,11 +193,30 @@ void main() {
       expect(p.lastDate, '2026-12-15');
     });
 
+    test('rows dated after today are left out', () {
+      useTestClock(DateTime(2026, 12, 17, 10));
+      final p = parseImportFile(
+        'plan.csv',
+        csv(
+          'Date,Type,Amount,Category\n2026-12-01,in,50000,Salary\n2026-12-17,out,100,Groceries\n2026-12-18,out,200,Groceries\n2027-01-01,in,50000,Salary\n',
+        ),
+      );
+      expect(p.rows.map((e) => e.date), ['2026-12-01', '2026-12-17']);
+      expect(p.future, 2);
+      expect(
+        () => parseImportFile(
+          'plan.csv',
+          csv('Date,Amount\n2027-01-01,500\n2027-02-01,500\n'),
+        ),
+        throwsA(isA<ImportException>()),
+      );
+    });
+
     test('bank statement with Debit and Credit columns', () {
       final p = parseImportFile(
         'bank.csv',
         csv(
-          'Txn Date;Narration;Debit;Credit\n15 Dec 2026;UPI-BLINKIT;1,234.50;\n16 Dec 2026;NEFT SALARY;;80000\n',
+          'Txn Date;Narration;Debit;Credit\n14 Dec 2026;UPI-BLINKIT;1,234.50;\n15 Dec 2026;NEFT SALARY;;80000\n',
         ),
       );
       expect(p.rows.map((e) => e.kind), ['out', 'in']);

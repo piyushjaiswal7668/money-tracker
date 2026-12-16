@@ -15,7 +15,7 @@ import '../services/secrets.dart';
 import '../theme.dart';
 import '../utils/money.dart';
 
-const String appVersion = '1.6.0';
+const String appVersion = '1.7.0';
 
 /// App-wide state: settings, theme, Pro, lock and services. Loaded before
 /// the first frame so the right theme shows immediately.
@@ -82,6 +82,9 @@ class AppState extends ChangeNotifier {
         AppIconId.values.asNameMap()[_settings['app_icon']] ?? AppIconId.blue;
     lock.load(enabled: _settings['lock_enabled'] == '1');
     if (lock.enabled) await PlatformBridge.setSecure(true);
+    // Imports never bring in plans: clear imported entries dated after
+    // today, including any an older backup brings back.
+    await repo.removeFutureImported();
     await repo.snapshotNetWorth(currentMonth());
   }
 

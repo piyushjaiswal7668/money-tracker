@@ -910,7 +910,14 @@ class Repository extends ChangeNotifier {
 
   // ───────────────────────────── imports ─────────────────────────────
 
+  /// Imports [rows] as one import. Rows dated after today are dropped:
+  /// imports bring in money that has already moved, never plans.
   Future<int> importEntries(String fileName, List<Entry> rows) async {
+    final now = today();
+    rows = [
+      for (final e in rows)
+        if (e.date.compareTo(now) <= 0) e,
+    ];
     for (final e in rows) {
       validateEntry(e);
     }
@@ -954,6 +961,27 @@ class Repository extends ChangeNotifier {
   }
 
   /// Removes an imported file and all of its entries in one go.
+  /// Deletes imported entries dated after today: ones from an import, or
+  /// marked "From spreadsheet" by the converted starting data. Entries the
+  /// user typed in themselves are kept, whatever their date. Returns how many
+  /// were removed.
+  Future<int> removeFutureImported() async {
+    const where =
+        "date > ? AND (import_id IS NOT NULL OR note = 'From spreadsheet')";
+    final args = [today()];
+    var n = 0;
+    await _db.transaction((tx) async {
+      await tx.rawUpdate(
+        'UPDATE bill_payments SET entry_id = NULL WHERE entry_id IN '
+        '(SELECT id FROM entries WHERE $where)',
+        args,
+      );
+      n = await tx.delete('entries', where: where, whereArgs: args);
+    });
+    if (n > 0) changed();
+    return n;
+  }
+
   Future<void> deleteImport(int id) async {
     await _db.transaction((tx) async {
       await tx.delete('entries', where: 'import_id = ?', whereArgs: [id]);

@@ -468,7 +468,7 @@ class _ImportPageState extends State<ImportPage> {
         const SizedBox(height: 8),
         Text(
           'Pick a .csv, .xlsx, .xls or .xlsm file with a Date column and an Amount column (or Debit and Credit, like a bank statement). '
-          'Type, Category, From/To, Paid from and Note are used when present.',
+          'Type, Category, From/To, Paid from and Note are used when present. Rows dated after today are left out.',
           style: AppText.sub(t),
         ),
         const SizedBox(height: 12),
@@ -557,6 +557,14 @@ class _ImportPageState extends State<ImportPage> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       '${p.skipped} ${p.skipped == 1 ? 'row' : 'rows'} skipped (no date or amount).',
+                      style: AppText.sub(t),
+                    ),
+                  ),
+                if (p.future > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${p.future} ${p.future == 1 ? 'row' : 'rows'} dated after today left out. Only money that has already come in or gone out is imported.',
                       style: AppText.sub(t),
                     ),
                   ),

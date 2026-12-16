@@ -15,10 +15,15 @@ class ImportPreview {
     required this.rows,
     required this.skipped,
     required this.sheets,
+    this.future = 0,
   });
   final List<Entry> rows;
   final int skipped;
   final int sheets;
+
+  /// Rows dated after today, left out: only money that has already come in
+  /// or gone out is imported, never plans.
+  final int future;
 
   double get totalIn =>
       rows.where((e) => e.isIn).fold(0, (s, e) => s + e.amount);
@@ -77,8 +82,21 @@ ImportPreview parseImportFile(String fileName, Uint8List bytes) {
       "I couldn't find a table with Date and Amount columns (or Debit and Credit) in this file. Add those column headings and try again.",
     );
   }
+  final now = today();
+  final future = rows.where((e) => e.date.compareTo(now) > 0).length;
+  rows.removeWhere((e) => e.date.compareTo(now) > 0);
+  if (rows.isEmpty) {
+    throw ImportException(
+      'Every row in this file is dated after today. Only money that has already come in or gone out can be imported.',
+    );
+  }
   rows.sort((a, b) => a.date.compareTo(b.date));
-  return ImportPreview(rows: rows, skipped: skipped, sheets: sheets);
+  return ImportPreview(
+    rows: rows,
+    skipped: skipped,
+    sheets: sheets,
+    future: future,
+  );
 }
 
 List<List<Object?>> _csvRows(Uint8List bytes) {

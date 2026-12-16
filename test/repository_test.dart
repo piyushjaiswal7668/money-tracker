@@ -414,6 +414,57 @@ void main() {
     expect(await repo.imports(), isEmpty);
   });
 
+  test('imports never bring in future-dated rows', () async {
+    useTestClock(DateTime(2026, 12, 17, 10));
+    await repo.importEntries('plan.csv', [
+      inn(50000, 'Salary', date: '2026-12-01'),
+      inn(50000, 'Salary', date: '2027-01-01'),
+    ]);
+    expect((await repo.allEntries()).map((e) => e.date), ['2026-12-01']);
+  });
+
+  test('future imported entries are removed, typed ones are kept', () async {
+    useTestClock(DateTime(2026, 12, 17, 10));
+    Entry rent(String date, String note) => Entry(
+      kind: 'out',
+      amount: 1500,
+      category: 'Rent',
+      party: 'Rent',
+      account: 'Bank',
+      date: date,
+      note: note,
+    );
+    // Starting data converted from the spreadsheet: no import id, only the note.
+    await repo.addEntry(rent('2026-12-01', 'From spreadsheet'));
+    await repo.addEntry(rent('2027-01-01', 'From spreadsheet'));
+    await repo.addEntry(rent('2027-06-01', 'From spreadsheet'));
+    // Typed in by hand with a future date: kept.
+    await repo.addEntry(rent('2027-01-01', 'Advance'));
+    // An older import that still holds a future row (e.g. from a backup).
+    final importId = await repo.importEntries('old.csv', [
+      out(200, 'Fuel', date: '2026-12-02'),
+    ]);
+    await repo.addEntry(
+      Entry(
+        kind: 'out',
+        amount: 300,
+        category: 'Fuel',
+        date: '2027-02-01',
+        importId: importId,
+      ),
+    );
+
+    expect(await repo.removeFutureImported(), 3);
+    final left = await repo.allEntries();
+    expect(left.map((e) => (e.date, e.note, e.amount)).toSet(), {
+      ('2026-12-01', 'From spreadsheet', 1500.0),
+      ('2027-01-01', 'Advance', 1500.0),
+      ('2026-12-02', '', 200.0),
+    });
+    // Running it again changes nothing.
+    expect(await repo.removeFutureImported(), 0);
+  });
+
   test('a failing write inside a transaction changes nothing', () async {
     await expectLater(
       repo.importEntries('bad.csv', [out(100, 'Food'), out(-5, 'Food')]),

@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../icons.dart';
+import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/money.dart';
@@ -999,7 +1000,7 @@ class _ToastBodyState extends State<_ToastBody>
 }
 
 /// Swipe left to delete, with a confirmation.
-class SwipeToDelete extends StatelessWidget {
+class SwipeToDelete extends StatefulWidget {
   const SwipeToDelete({
     super.key,
     required this.itemKey,
@@ -1014,10 +1015,36 @@ class SwipeToDelete extends StatelessWidget {
   final String confirmTitle;
   final String? confirmMessage;
   @override
+  State<SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<SwipeToDelete> {
+  /// Set once the swipe is confirmed, so the row leaves the tree right away
+  /// instead of waiting for the list to reload (a dismissed Dismissible must
+  /// not stay in the tree).
+  bool _gone = false;
+
+  Future<void> _delete() async {
+    setState(() => _gone = true);
+    try {
+      await widget.onDelete();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _gone = false);
+      await showMessage(
+        context,
+        "Couldn't delete",
+        e is ValidationException ? e.message : 'Please try again.',
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_gone) return const SizedBox.shrink();
     final t = context.colors;
     return Dismissible(
-      key: itemKey,
+      key: widget.itemKey,
       direction: DismissDirection.endToStart,
       background: Container(
         color: t.moneyOut,
@@ -1038,10 +1065,13 @@ class SwipeToDelete extends StatelessWidget {
           ],
         ),
       ),
-      confirmDismiss: (_) =>
-          confirm(context, title: confirmTitle, message: confirmMessage),
-      onDismissed: (_) => onDelete(),
-      child: child,
+      confirmDismiss: (_) => confirm(
+        context,
+        title: widget.confirmTitle,
+        message: widget.confirmMessage,
+      ),
+      onDismissed: (_) => _delete(),
+      child: widget.child,
     );
   }
 }

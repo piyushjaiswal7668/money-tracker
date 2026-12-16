@@ -3,6 +3,18 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.7.0 — 2026-12-17
+
+- **Imports bring in only what has happened**: rows dated after today are
+  left out of an import, and the preview says how many. The AI prompt and
+  the Import page say so too.
+- **Planned rows removed**: imported entries dated after today (from an
+  import, or the spreadsheet starting data) are removed when the app opens,
+  including any that an older backup brings back. Entries typed in by hand
+  are never touched. Future months now show only bills and EMIs.
+- **Swipe to delete**: the row leaves the list as soon as the delete is
+  confirmed, and comes back with a message if the delete fails.
+
 ## 1.6.0 — 2026-12-17
 
 - **Edit owed money**: tap a person in the Owed tab to change their name,

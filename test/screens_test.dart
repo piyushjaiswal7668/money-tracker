@@ -580,6 +580,44 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  for (final choice in ['Cancel', 'Delete']) {
+    testWidgets('swiping an entry and tapping $choice does only that', (
+      tester,
+    ) async {
+      useTestClock();
+      final s = await makeState(pro: true);
+      await s.finishOnboarding();
+      for (final (amount, party) in [
+        (300.0, 'Shop A'),
+        (400.0, 'Shop B'),
+        (500.0, 'Shop C'),
+        (600.0, 'Shop D'),
+      ]) {
+        await s.repo.addEntry(out(amount, 'Groceries', party: party));
+      }
+      await tester.pumpWidget(MoneyTrackerApp(state: s));
+      await tester.pumpAndSettle();
+      final row = find.textContaining('Shop B');
+      await tester.dragUntilVisible(
+        row,
+        find.byType(Scrollable).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(row, const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete this entry?'), findsOneWidget);
+      await tester.tap(find.text(choice).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete this entry?'), findsNothing);
+      expect(find.text('Edit entry'), findsNothing);
+      final parties = (await s.repo.allEntries()).map((e) => e.party).toSet();
+      expect(parties.contains('Shop B'), choice == 'Cancel');
+      expect(parties.length, choice == 'Cancel' ? 4 : 3);
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
+
   testWidgets('free users see the preview banner and fall back to Classic', (
     tester,
   ) async {
