@@ -243,8 +243,10 @@ int? _daysSince(String? ymdDate) {
 }
 
 /// Real values so far (solid) and the expected path ahead (dashed), with
-/// what's been put in for comparison.
-class _GrowthChart extends StatelessWidget {
+/// what's been put in for comparison. Far-off end dates start on the next
+/// [_nearMonths] months so recent values stay readable, with a switch to
+/// see all the way to the end.
+class _GrowthChart extends StatefulWidget {
   const _GrowthChart({
     required this.inv,
     required this.history,
@@ -255,9 +257,19 @@ class _GrowthChart extends StatelessWidget {
   final String until;
 
   @override
+  State<_GrowthChart> createState() => _GrowthChartState();
+}
+
+const _nearMonths = 60;
+
+class _GrowthChartState extends State<_GrowthChart> {
+  bool _toEnd = false;
+
+  @override
   Widget build(BuildContext context) {
     final t = context.colors;
-    final i = inv;
+    final i = widget.inv;
+    final history = widget.history;
     final now = currentMonth();
     // Start at the first real value, the start month, or a year back.
     var first = history.isNotEmpty
@@ -265,7 +277,10 @@ class _GrowthChart extends StatelessWidget {
         : (i.startMonth ?? now);
     if (first.compareTo(now) > 0) first = now;
     final past = monthsUntil(first, now);
-    final ahead = monthsUntil(now, until);
+    final toEnd = monthsUntil(now, widget.until);
+    final canSwitch = toEnd > _nearMonths;
+    final ahead = canSwitch && !_toEnd ? _nearMonths : toEnd;
+    final until = addMonths(now, ahead);
     final n = past + ahead + 1;
 
     // Actual: the latest real value in each month, carried forward.
@@ -304,14 +319,39 @@ class _GrowthChart extends StatelessWidget {
         k == past ||
                 k == n - 1 ||
                 (k % step == 0 &&
-                    (k - past).abs() > step ~/ 2 &&
-                    n - 1 - k > step ~/ 2)
+                    (k - past).abs() >= step &&
+                    n - 1 - k >= step)
             ? shortMonthYear(addMonths(first, k))
             : '',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (canSwitch) ...[
+          CupertinoSlidingSegmentedControl<bool>(
+            groupValue: _toEnd,
+            backgroundColor: t.fill,
+            thumbColor: t.isDark ? const Color(0xFF636366) : t.card,
+            children: {
+              for (final (v, label) in [
+                (false, 'Next 5 years'),
+                (true, 'Until ${fmtMonth(widget.until)}'),
+              ])
+                v: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            },
+            onValueChanged: (v) => setState(() => _toEnd = v ?? false),
+          ),
+          const SizedBox(height: 12),
+        ],
         TrendChart(
           height: 200,
           labels: labels,

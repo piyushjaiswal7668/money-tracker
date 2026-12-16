@@ -335,6 +335,53 @@ void main() {
     expect(find.text('Add the month you started in Edit.'), findsOneWidget);
   });
 
+  testWidgets('a far-off end date shows 5 years first, then until the end', (
+    tester,
+  ) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    Investment sip(String until) => Investment(
+      name: 'SIP $until',
+      type: 'SIP / Mutual fund',
+      monthly: 5000,
+      invested: 60000,
+      currentValue: 70000,
+      valueUpdated: today(),
+      growthPct: 12,
+      maturityMonth: until,
+    );
+    final far = await s.repo.saveInvestment(sip('2045-10'));
+    final near = await s.repo.saveInvestment(sip('2028-06'));
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+
+    // ignore: unawaited_futures
+    nav.push(
+      CupertinoPageRoute<void>(builder: (_) => InvestmentScreen(id: far)),
+    );
+    await tester.pumpAndSettle();
+    final in5 = 'Expected ${fmtMonth(addMonths(currentMonth(), 60))}';
+    expect(find.text('Next 5 years'), findsOneWidget);
+    expect(find.textContaining(in5), findsOneWidget);
+    await tester.tap(find.text('Until Oct 2045'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(in5), findsNothing);
+    expect(find.textContaining('Expected Oct 2045'), findsOneWidget);
+    nav.pop();
+    await tester.pumpAndSettle();
+
+    // Ending within 5 years: no switch, the graph runs to the end.
+    // ignore: unawaited_futures
+    nav.push(
+      CupertinoPageRoute<void>(builder: (_) => InvestmentScreen(id: near)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Next 5 years'), findsNothing);
+    expect(find.textContaining('Expected Jun 2028'), findsOneWidget);
+  });
+
   testWidgets('tapping a bill opens it for editing', (tester) async {
     useTestClock();
     final s = await makeState(pro: true);

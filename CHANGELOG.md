@@ -3,6 +3,13 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.3.0 — 2026-12-16
+
+- **Growth graph range**: investments ending more than 5 years away show the
+  next 5 years first, so recent values are readable, with a switch to see
+  until the end date. The legend's expected amount follows the range shown.
+- Month labels along the graph are spaced so they don't run into each other.
+
 ## 1.2.0 — 2026-12-16
 
 - **Edit a bill**: tap a bill to change its name, amount, due day, category,
