@@ -244,6 +244,14 @@ void validateDue(Due d) {
   if (d.direction != 'they_owe' && d.direction != 'i_owe') {
     throw ValidationException('Pick who owes whom.');
   }
+  if (d.settled < 0) {
+    throw ValidationException("Settled so far can't be negative.");
+  }
+  if (d.settled > d.amount) {
+    throw ValidationException(
+      "Settled so far can't be more than the amount (${inr(d.amount)}).",
+    );
+  }
   if (d.dueDate != null && !isValidYmd(d.dueDate)) {
     throw ValidationException('Pick a valid due date.');
   }

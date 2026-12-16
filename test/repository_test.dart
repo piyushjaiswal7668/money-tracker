@@ -177,6 +177,45 @@ void main() {
     expect(() => repo.settleDue(id, 1), throwsA(isA<ValidationException>()));
   });
 
+  test('a record can be edited without touching logged entries', () async {
+    final id = await repo.addDue(
+      Due(person: 'Ravi', direction: 'they_owe', amount: 10000),
+    );
+    await repo.settleDue(id, 4000);
+    final before = (await repo.dues()).single;
+    await repo.updateDue(
+      Due(
+        id: before.id,
+        person: 'Ravi K',
+        direction: 'they_owe',
+        amount: 12000,
+        settled: 5000,
+        dueDate: '2027-01-31',
+        note: 'Phone',
+      ),
+    );
+    final d = (await repo.dues()).single;
+    expect(
+      (d.person, d.amount, d.settled, d.left, d.dueDate, d.note),
+      ('Ravi K', 12000, 5000, 7000, '2027-01-31', 'Phone'),
+    );
+    // The 4,000 already logged stays as it was.
+    expect((await repo.allEntries()).map((e) => e.amount), [4000]);
+    // The amount can't drop below what's settled.
+    expect(
+      () => repo.updateDue(
+        Due(
+          id: d.id,
+          person: 'Ravi K',
+          direction: 'they_owe',
+          amount: 4000,
+          settled: 5000,
+        ),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
   test('paying an EMI counts it and logs "EMI n of N"', () async {
     final id = await repo.saveLoan(
       Loan(

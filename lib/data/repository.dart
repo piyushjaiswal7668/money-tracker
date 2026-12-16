@@ -394,6 +394,19 @@ class Repository extends ChangeNotifier {
     return id;
   }
 
+  /// Saves edits to a person's record: name, direction, amount, settled so
+  /// far, due date and note. Entries already in the log are left as they are.
+  Future<void> updateDue(Due d) async {
+    validateDue(d);
+    await _db.update(
+      'dues',
+      d.toMap()..remove('id'),
+      where: 'id = ?',
+      whereArgs: [d.id],
+    );
+    changed();
+  }
+
   Future<void> deleteDue(int id) async {
     await _db.delete('dues', where: 'id = ?', whereArgs: [id]);
     changed();

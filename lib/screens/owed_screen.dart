@@ -29,7 +29,7 @@ class OwedScreen extends StatelessWidget {
       children: [
         const TipCard(
           tab: 'owed',
-          text: 'Tap + to note money someone owes you, or that you owe. Tap “Got money” or “Paid” as it’s settled.',
+          text: 'Tap + to note money someone owes you, or that you owe. Tap “Got money” or “Paid” as it’s settled. Tap a name to edit it.',
         ),
         DataBuilder<List<Due>>(
           load: (r) => r.dues(),
@@ -94,60 +94,75 @@ class _DueList extends StatelessWidget {
             confirmTitle: 'Remove ${d.person}?',
             confirmMessage: 'Entries already logged stay in your log.',
             onDelete: () => repo.deleteDue(d.id!),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IconTile(personStyle(d.person), semantic: d.person),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(d.person, style: AppText.body(t)),
-                        const SizedBox(height: 2),
-                        Text(
-                          [
-                            if (d.left > 0)
-                              '${inr(d.settled)} of ${inr(d.amount)} settled'
-                            else
-                              'Fully settled · ${inr(d.amount)}',
-                            if (d.dueDate != null) 'due ${fmtDate(d.dueDate)}',
-                            if (d.note.isNotEmpty) d.note,
-                          ].join(' · '),
-                          style: AppText.sub(t),
-                        ),
-                        const SizedBox(height: 6),
-                        ProgressBar(d.amount > 0 ? d.settled / d.amount : 0),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+            child: Semantics(
+              button: true,
+              hint: 'Edit',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => pushPage<void>(
+                  context,
+                  _DueForm(theyOwe: d.theyOwe, editing: d),
+                  fullscreen: true,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      IconTile(personStyle(d.person), semantic: d.person),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (d.left > 0) ...[
-                              Pill(
-                                dueOverdue(d, now)
-                                    ? 'Overdue · ${inr(d.left)} left'
-                                    : '${inr(d.left)} left',
-                                kind: dueOverdue(d, now)
-                                    ? PillKind.bad
-                                    : PillKind.info,
-                              ),
-                              SmallButton(
-                                d.theyOwe ? 'Got money' : 'Paid',
-                                filled: true,
-                                onPressed: () => _settle(context, d),
-                              ),
-                            ] else
-                              const Pill('Done', kind: PillKind.good),
+                            Text(d.person, style: AppText.body(t)),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                if (d.left > 0)
+                                  '${inr(d.settled)} of ${inr(d.amount)} settled'
+                                else
+                                  'Fully settled · ${inr(d.amount)}',
+                                if (d.dueDate != null)
+                                  'due ${fmtDate(d.dueDate)}',
+                                if (d.note.isNotEmpty) d.note,
+                              ].join(' · '),
+                              style: AppText.sub(t),
+                            ),
+                            const SizedBox(height: 6),
+                            ProgressBar(
+                              d.amount > 0 ? d.settled / d.amount : 0,
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (d.left > 0) ...[
+                                  Pill(
+                                    dueOverdue(d, now)
+                                        ? 'Overdue · ${inr(d.left)} left'
+                                        : '${inr(d.left)} left',
+                                    kind: dueOverdue(d, now)
+                                        ? PillKind.bad
+                                        : PillKind.info,
+                                  ),
+                                  SmallButton(
+                                    d.theyOwe ? 'Got money' : 'Paid',
+                                    filled: true,
+                                    onPressed: () => _settle(context, d),
+                                  ),
+                                ] else
+                                  const Pill('Done', kind: PillKind.good),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -184,42 +199,64 @@ class _DueList extends StatelessWidget {
 }
 
 class _DueForm extends StatefulWidget {
-  const _DueForm({required this.theyOwe});
+  const _DueForm({required this.theyOwe, this.editing});
   final bool theyOwe;
+
+  /// The record being edited, or null when adding someone new.
+  final Due? editing;
   @override
   State<_DueForm> createState() => _DueFormState();
 }
 
 class _DueFormState extends State<_DueForm> {
-  final _who = TextEditingController();
-  final _amount = TextEditingController();
-  final _note = TextEditingController();
-  late bool _theyOwe = widget.theyOwe;
-  String? _due;
+  late final Due? _e = widget.editing;
+  late final _who = TextEditingController(text: _e?.person ?? '');
+  late final _amount = TextEditingController(
+    text: _e == null ? '' : _plain(_e.amount),
+  );
+  late final _settled = TextEditingController(
+    text: _e == null ? '' : _plain(_e.settled),
+  );
+  late final _note = TextEditingController(text: _e?.note ?? '');
+  late bool _theyOwe = _e?.theyOwe ?? widget.theyOwe;
+  late String? _due = _e?.dueDate;
   String? _error;
 
   @override
   void dispose() {
     _who.dispose();
     _amount.dispose();
+    _settled.dispose();
     _note.dispose();
     super.dispose();
   }
 
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
   Future<void> _save() async {
     final repo = context.appRead.repo;
+    final d = Due(
+      id: _e?.id,
+      person: _who.text.trim(),
+      direction: _theyOwe ? 'they_owe' : 'i_owe',
+      amount: readAmount(_amount.text) ?? 0,
+      settled: _e == null
+          ? 0
+          : (_settled.text.trim().isEmpty
+                ? 0
+                : readAmount(_settled.text) ?? -1),
+      dueDate: _due,
+      note: _note.text.trim(),
+    );
     try {
-      await repo.addDue(
-        Due(
-          person: _who.text.trim(),
-          direction: _theyOwe ? 'they_owe' : 'i_owe',
-          amount: readAmount(_amount.text) ?? 0,
-          dueDate: _due,
-          note: _note.text.trim(),
-        ),
-      );
+      if (_e == null) {
+        await repo.addDue(d);
+      } else {
+        await repo.updateDue(d);
+      }
       if (mounted) {
-        showToast(context, 'Added.');
+        showToast(context, _e == null ? 'Added.' : 'Saved.');
         Navigator.of(context).pop();
       }
     } on ValidationException catch (e) {
@@ -231,7 +268,7 @@ class _DueFormState extends State<_DueForm> {
   Widget build(BuildContext context) {
     final t = context.colors;
     return SubPage(
-      title: 'Add someone',
+      title: _e == null ? 'Add someone' : 'Edit',
       leading: CupertinoButton(
         padding: EdgeInsets.zero,
         onPressed: () => Navigator.of(context).pop(),
@@ -248,7 +285,7 @@ class _DueFormState extends State<_DueForm> {
                 controller: _who,
                 placeholder: 'Name',
                 semanticLabel: 'Who',
-                autofocus: true,
+                autofocus: _e == null,
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -278,6 +315,18 @@ class _DueFormState extends State<_DueForm> {
                 semanticLabel: 'Amount',
               ),
             ),
+            if (_e != null)
+              FieldRow(
+                label: _theyOwe ? 'Got back so far' : 'Paid so far',
+                child: InlineField(
+                  controller: _settled,
+                  placeholder: '₹0',
+                  keyboardType: amountKeyboard,
+                  inputFormatters: amountFormatters,
+                  maxLength: 14,
+                  semanticLabel: 'Settled so far',
+                ),
+              ),
             FieldRow(
               label: 'Due by',
               child: PickerValue(
@@ -307,8 +356,16 @@ class _DueFormState extends State<_DueForm> {
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(_error!, style: TextStyle(color: t.moneyOut)),
           ),
+        if (_e != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+            child: Text(
+              'Changing what’s been ${_theyOwe ? 'got back' : 'paid'} so far doesn’t change entries already in your log. Edit those in the Log tab.',
+              style: AppText.sub(t),
+            ),
+          ),
         const SizedBox(height: 14),
-        PrimaryButton('Add', onPressed: _save),
+        PrimaryButton(_e == null ? 'Add' : 'Save changes', onPressed: _save),
       ],
     );
   }

@@ -143,6 +143,19 @@ void main() {
       );
       expect(dueOverdue(done, today()), isFalse);
     });
+
+    test('settled so far must be between ₹0 and the amount', () {
+      Due due(double settled) => Due(
+        person: 'A',
+        direction: 'they_owe',
+        amount: 1000,
+        settled: settled,
+      );
+      expect(() => validateDue(due(0)), returnsNormally);
+      expect(() => validateDue(due(1000)), returnsNormally);
+      expect(() => validateDue(due(1001)), throwsA(isA<ValidationException>()));
+      expect(() => validateDue(due(-1)), throwsA(isA<ValidationException>()));
+    });
   });
 
   group('loans', () {

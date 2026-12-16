@@ -533,6 +533,53 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('tapping someone in Owed opens them for editing', (tester) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    final id = await s.repo.addDue(
+      Due(person: 'Ravi', direction: 'they_owe', amount: 10000),
+    );
+    await s.repo.settleDue(id, 2000);
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Owed').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ravi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsWidgets);
+    expect(find.text('Got back so far'), findsOneWidget);
+    EditableText field(String v) => tester.widget<EditableText>(
+      find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text.replaceAll(',', '') == v,
+      ),
+    );
+    expect(field('10000'), isNotNull);
+    expect(field('2000'), isNotNull);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is EditableText &&
+            w.controller.text.replaceAll(',', '') == '10000',
+      ),
+      '8000',
+    );
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is EditableText &&
+            w.controller.text.replaceAll(',', '') == '2000',
+      ),
+      '3000',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    final d = (await s.repo.dues()).single;
+    expect((d.person, d.amount, d.settled), ('Ravi', 8000, 3000));
+    expect(find.text('Save changes'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('free users see the preview banner and fall back to Classic', (
     tester,
   ) async {

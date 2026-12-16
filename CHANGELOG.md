@@ -3,6 +3,13 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.6.0 — 2026-12-17
+
+- **Edit owed money**: tap a person in the Owed tab to change their name,
+  who owes whom, the amount, how much has been got back or paid so far, the
+  due date and the note. The amount can't go below what's already settled.
+  Entries already in the log aren't changed; edit those in the Log tab.
+
 ## 1.5.0 — 2026-12-16
 
 - **Permanent app ID** `com.piyushjaiswal.moneytracker` for the Play Store
