@@ -18,6 +18,7 @@ import '../utils/money.dart';
 import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/paywall.dart';
+import 'account_screen.dart';
 import 'settings_screen.dart' show shareBytes;
 
 /// Where "Send feedback" opens an email. Set your own address here before
@@ -621,7 +622,7 @@ class AccountsPage extends StatelessWidget {
       children: [
         const SizedBox(height: 8),
         Text(
-          'These show up in “Paid from” and “Received in”. Add your own banks, cards and wallets.',
+          'These show up in “Paid from” and “Received in”. Add your own banks, cards and wallets, or pots like “Family account” and “Salary account”: money received into one and paid from it shows as its balance. Tap one to see it.',
           style: AppText.sub(t),
         ),
         DataBuilder<(List<String>, List<String>)>(
@@ -635,7 +636,10 @@ class AccountsPage extends StatelessWidget {
                   for (final a in d.$1)
                     RowTile(
                       title: a,
-                      chevron: false,
+                      subtitle: 'Balance and statement',
+                      onTap: () =>
+                          pushPage<void>(context, AccountScreen(account: a)),
+                      chevron: !d.$2.contains(a),
                       trailing: d.$2.contains(a)
                           ? CupertinoButton(
                               padding: EdgeInsets.zero,
@@ -774,7 +778,7 @@ const List<HelpCard> helpCards = [
   HelpCard(
     CupertinoIcons.cloud_upload,
     'Backing up and restoring',
-    'Settings → Backup & restore → Save backup file. Save it to Drive, Files or email. Add a password to protect it, but don’t forget it. To restore, choose Restore from file. With Pro, backups can go to your own Google Drive automatically.',
+    'Settings → Backup & restore → Save to phone (pick Downloads), or Share backup file to send it to Drive, email or another phone. Add a password to protect it, but don’t forget it. To restore, choose Restore from file. With Pro, backups can go to your own Google Drive automatically.',
   ),
   HelpCard(
     CupertinoIcons.device_phone_portrait,

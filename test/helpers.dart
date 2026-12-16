@@ -56,12 +56,14 @@ Entry inn(
   String category, {
   String party = '',
   String date = '2026-12-01',
+  String account = 'Bank',
 }) => Entry(
   kind: 'in',
   amount: amount,
   category: category,
   party: party,
   date: date,
+  account: account,
 );
 
 class FakeAuth implements Authenticator {

@@ -323,6 +323,28 @@ class _BillFormState extends State<_BillForm> {
   late String? _ends = _e?.endsMonth;
   String? _error;
 
+  /// Bank, Cash, UPI, Credit card, then the user's own accounts (e.g. a
+  /// "Family account" pot), and whatever an older bill already uses.
+  late List<String> _paidWithOptions = [
+    ...billPaidWith,
+    if (!billPaidWith.contains(_paidWith)) _paidWith,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    context.appRead.repo.customAccounts().then((c) {
+      if (!mounted) return;
+      setState(
+        () => _paidWithOptions = [
+          ..._paidWithOptions,
+          for (final a in c)
+            if (!_paidWithOptions.contains(a)) a,
+        ],
+      );
+    });
+  }
+
   static String _plain(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
@@ -430,11 +452,13 @@ class _BillFormState extends State<_BillForm> {
                 onTap: () async {
                   final i = await pickFromList(
                     context,
-                    billPaidWith,
-                    billPaidWith.indexOf(_paidWith),
+                    _paidWithOptions,
+                    _paidWithOptions.indexOf(_paidWith),
                     title: 'Paid with',
                   );
-                  if (i != null) setState(() => _paidWith = billPaidWith[i]);
+                  if (i != null) {
+                    setState(() => _paidWith = _paidWithOptions[i]);
+                  }
                 },
               ),
             ),

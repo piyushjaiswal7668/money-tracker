@@ -22,6 +22,34 @@ void main() {
     expect(File('CHANGELOG.md').readAsStringSync(), contains('## $appVersion'));
   });
 
+  test('the app id is the permanent store id', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(
+      gradle,
+      contains('applicationId = "com.piyushjaiswal.moneytracker"'),
+    );
+    expect(gradle, contains('namespace = "com.piyushjaiswal.moneytracker"'));
+    expect(
+      File(
+        'android/app/src/main/kotlin/com/piyushjaiswal/moneytracker/MainActivity.kt',
+      ).readAsStringSync(),
+      startsWith('package com.piyushjaiswal.moneytracker'),
+    );
+  });
+
+  test('store builds can never carry personal data or personal Pro', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, contains('PERSONAL_PRO=true'));
+    expect(gradle, contains('assets/seed/my_data.json'));
+    final store = File('tool/build_store.sh').readAsStringSync();
+    expect(store, isNot(contains('PERSONAL_PRO')));
+    expect(store, contains('unzip -l'));
+    expect(
+      File('.gitignore').readAsStringSync(),
+      contains('/assets/seed/my_data.json'),
+    );
+  });
+
   test('PRIVACY.md is the same text as the in-app privacy policy', () {
     expect(File('PRIVACY.md').readAsStringSync(), privacyPolicyMarkdown());
   });

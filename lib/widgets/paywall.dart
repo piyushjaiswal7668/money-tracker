@@ -178,60 +178,70 @@ class _PaywallState extends State<_Paywall> {
                 style: AppText.sub(t),
               ),
               const SizedBox(height: 14),
-              if (!pro.trialUsed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: PrimaryButton(
-                    'Start 7-day free trial',
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                            await pro.startTrial();
-                          }),
-                  ),
+              if (personalProBuild) ...[
+                Text(
+                  'This is your personal copy: everything in Pro is already on, for good. Nothing to buy or start.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.moneyIn, fontSize: 15),
                 ),
-              PrimaryButton(
-                'Get Pro for ${pro.price}',
-                tinted: !pro.trialUsed,
-                onPressed: _busy
-                    ? null
-                    : () => _run(() async {
-                        final r = await pro.buy();
-                        if (r == PurchaseOutcome.unavailable && mounted) {
-                          setState(
-                            () => _note = "Google Play isn't available right now. Check your connection and try again.",
-                          );
-                        }
-                      }),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: CupertinoButton(
+                const SizedBox(height: 8),
+              ] else ...[
+                if (!pro.trialUsed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: PrimaryButton(
+                      'Start 7-day free trial',
                       onPressed: _busy
                           ? null
                           : () => _run(() async {
-                              final ok = await pro.restore();
-                              if (mounted) {
-                                setState(
-                                  () => _note = ok
-                                      ? 'Checking your purchases with Google Play…'
-                                      : "Google Play isn't available right now.",
-                                );
-                              }
+                              await pro.startTrial();
                             }),
-                      child: Text(
-                        'Restore purchase',
-                        style: TextStyle(color: t.accentText, fontSize: 16),
-                      ),
                     ),
                   ),
+                PrimaryButton(
+                  'Get Pro for ${pro.price}',
+                  tinted: !pro.trialUsed,
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                          final r = await pro.buy();
+                          if (r == PurchaseOutcome.unavailable && mounted) {
+                            setState(
+                              () => _note = "Google Play isn't available right now. Check your connection and try again.",
+                            );
+                          }
+                        }),
+                ),
+              ],
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  if (!personalProBuild)
+                    Expanded(
+                      child: CupertinoButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(() async {
+                                final ok = await pro.restore();
+                                if (mounted) {
+                                  setState(
+                                    () => _note = ok
+                                        ? 'Checking your purchases with Google Play…'
+                                        : "Google Play isn't available right now.",
+                                  );
+                                }
+                              }),
+                        child: Text(
+                          'Restore purchase',
+                          style: TextStyle(color: t.accentText, fontSize: 16),
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: CupertinoButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(
-                        'Not now',
+                        personalProBuild ? 'Close' : 'Not now',
                         style: TextStyle(color: t.secondaryText, fontSize: 16),
                       ),
                     ),

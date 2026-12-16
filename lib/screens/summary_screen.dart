@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../data/logic.dart';
 import '../data/repository.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -7,6 +8,7 @@ import '../utils/money.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
+import 'account_screen.dart';
 
 class SummaryData {
   SummaryData({
@@ -19,11 +21,15 @@ class SummaryData {
     required this.daily,
     required this.prevDaily,
     required this.family,
+    required this.balances,
   });
   final Sums outCats, inCats, toParties, fromParties, accounts;
   final List<({String month, double inn, double out})> trend;
   final List<double> daily, prevDaily;
   final ({double total, int days}) family;
+
+  /// All-time balance of each account money comes into.
+  final List<AccountSummary> balances;
 }
 
 class SummaryScreen extends StatefulWidget {
@@ -45,6 +51,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
     daily: await r.dailyOut(_month),
     prevDaily: await r.dailyOut(addMonths(_month, -1)),
     family: await r.familyMoney(_month),
+    balances: await r.accountBalances(),
   );
 
   @override
@@ -152,6 +159,30 @@ class _SummaryScreenState extends State<SummaryScreen> {
               AppCard(
                 child: _ThroughMonth(d: d, month: _month),
               ),
+              if (d.balances.isNotEmpty) ...[
+                const SectionHeader('Account balances (all time)'),
+                Group(
+                  children: [
+                    for (final a in d.balances)
+                      RowTile(
+                        title: a.name,
+                        subtitle: 'In ${inr(a.inn)} · Spent ${inr(a.out)}',
+                        trailing: Text(
+                          inr(a.left),
+                          style: AppText.amount(
+                            t,
+                            color: a.left < 0 ? t.moneyOut : t.text,
+                          ),
+                        ),
+                        chevron: true,
+                        onTap: () => pushPage<void>(
+                          context,
+                          AccountScreen(account: a.name),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               const SectionHeader('Paid from (bank, cash, cards)'),
               AppCard(
                 child: BarList(

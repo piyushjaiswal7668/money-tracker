@@ -767,4 +767,28 @@ void main() {
     await repo.snapshotNetWorth('2026-12');
     expect((await repo.netWorthHistory()).single.saved, 5000);
   });
+
+  test(
+    'account balances and statements come from Received in / Paid from',
+    () async {
+      const fam = 'Family account';
+      await repo.addAccount(fam);
+      await repo.addEntry(
+        inn(1000, 'Family', account: fam, date: '2026-11-30'),
+      );
+      await repo.addEntry(inn(1000, 'Family', account: fam));
+      await repo.addEntry(out(15000, 'EMI', account: fam, date: '2026-12-05'));
+      await repo.addEntry(out(500, 'Groceries', account: 'UPI'));
+      final b = await repo.accountBalances();
+      expect(b.map((a) => (a.name, a.inn, a.out)), [(fam, 2000, 15000)]);
+      expect(b.single.left, -13000);
+      expect((await repo.accountEntries(fam)).map((e) => e.date), [
+        '2026-12-05',
+        '2026-12-01',
+        '2026-11-30',
+      ]);
+      expect(await repo.accountEntries(fam, month: '2026-11'), hasLength(1));
+      expect(await repo.accountMonths(fam), ['2026-12', '2026-11']);
+    },
+  );
 }

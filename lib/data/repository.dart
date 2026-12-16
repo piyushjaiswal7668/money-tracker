@@ -194,6 +194,49 @@ class Repository extends ChangeNotifier {
 
   Future<Sums> sumByAccount(String month) => _sumBy('account', month, 'out');
 
+  /// Entries into or out of [account], newest first; one month or all time.
+  Future<List<Entry>> accountEntries(String account, {String? month}) async {
+    final r = await _db.query(
+      'entries',
+      where: month == null ? 'account = ?' : 'account = ? AND date LIKE ?',
+      whereArgs: [account, if (month != null) '$month-%'],
+      orderBy: 'date DESC, created_at DESC, id DESC',
+    );
+    return r.map(Entry.fromMap).toList();
+  }
+
+  /// Months that have entries for [account], newest first.
+  Future<List<String>> accountMonths(String account) async {
+    final r = await _db.rawQuery(
+      'SELECT DISTINCT substr(date,1,7) AS m FROM entries WHERE account = ? '
+      'ORDER BY m DESC',
+      [account],
+    );
+    return [for (final m in r) m['m']! as String];
+  }
+
+  /// All-time balance of every account money has come into.
+  Future<List<AccountSummary>> accountBalances() async {
+    final r = await _db.rawQuery(
+      "SELECT account, kind, SUM(amount) AS s FROM entries WHERE account <> '' "
+      'GROUP BY account, kind',
+    );
+    final inn = <String, double>{}, out = <String, double>{};
+    for (final m in r) {
+      final s = (m['s'] as num?)?.toDouble() ?? 0;
+      (m['kind'] == 'in' ? inn : out)[m['account']! as String] = s;
+    }
+    final list = [
+      for (final a in inn.keys)
+        if (inn[a]! > 0) AccountSummary(a, inn[a]!, out[a] ?? 0),
+    ];
+    list.sort((a, b) {
+      final c = b.inn.compareTo(a.inn);
+      return c != 0 ? c : a.name.compareTo(b.name);
+    });
+    return list;
+  }
+
   /// Money in and out for the 12 months ending at [endMonth].
   Future<List<({String month, double inn, double out})>> last12(
     String endMonth,

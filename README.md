@@ -54,7 +54,7 @@ The AI key, the Drive backup password and lock data live only in `flutter_secure
 ## One-time setup outside the code
 
 - **Google Play Billing:** create the non-consumable product `pro_lifetime` (₹299) in Play Console. Test with licence testers.
-- **Google Drive backup:** in a Google Cloud project, enable the Drive API. Create an OAuth client of type *Android* with package `com.personal.money_tracker` and the SHA-1 of your upload key (`keytool -list -v -keystore <jks> -alias upload`).
+- **Google Drive backup:** in a Google Cloud project, enable the Drive API. Create an OAuth client of type *Android* with package `com.piyushjaiswal.moneytracker` and the SHA-1 of your upload key (`keytool -list -v -keystore <jks> -alias upload`).
   - The app only asks for `drive.appdata`. Check Google's verification requirements before launch.
   - Play App Signing uses a different SHA-1: add that one too.
 - **Feedback email:** set `feedbackEmail` in `lib/screens/settings_pages.dart`. It's empty by default, so the mail app opens with only the subject filled in.

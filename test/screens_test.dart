@@ -414,6 +414,92 @@ void main() {
     );
   });
 
+  testWidgets('a family account shows its balance and statement', (
+    tester,
+  ) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    const fam = 'Family account';
+    await s.repo.addAccount(fam);
+    await s.repo.addEntry(inn(30000, 'Family', party: 'Parents', account: fam));
+    await s.repo.addEntry(
+      out(15000, 'EMI', party: 'Car loan', account: fam, date: '2026-12-05'),
+    );
+    await s.repo.addEntry(out(2000, 'Groceries', account: fam));
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Summary').last);
+    await tester.pumpAndSettle();
+    final fam0 = find.text(fam).hitTestable();
+    for (var i = 0; i < 12 && fam0.evaluate().isEmpty; i++) {
+      await tester.drag(
+        find.byType(Scrollable).hitTestable().first,
+        const Offset(0, -300),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('ACCOUNT BALANCES (ALL TIME)'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('In ₹30,000 · Spent ₹17,000'), findsOneWidget);
+    await tester.tap(fam0);
+    await tester.pumpAndSettle();
+    expect(find.text('Came in'), findsOneWidget);
+    expect(find.text('₹13,000'), findsOneWidget);
+    expect(find.text('All time'), findsOneWidget);
+    expect(find.text('Share statement'), findsOneWidget);
+    expect(find.text('Car loan'), findsOneWidget);
+  });
+
+  testWidgets('a bill can be paid from your own account', (tester) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    await s.repo.addAccount('Family account');
+    await s.repo.addBill(
+      Bill(
+        name: 'Car EMI',
+        amount: 15000,
+        dueDay: 5,
+        category: 'EMI',
+        paidWith: 'Bank',
+      ),
+    );
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bills').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Car EMI'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Family account'), findsWidgets);
+  });
+
+  testWidgets('a backup can be saved to the phone or shared', (tester) async {
+    useTestClock();
+    final s = await makeState(pro: true);
+    await s.finishOnboarding();
+    await tester.pumpWidget(MoneyTrackerApp(state: s));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+    // ignore: unawaited_futures
+    nav.push(CupertinoPageRoute<void>(builder: (_) => const BackupScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Save to phone'), findsOneWidget);
+    expect(find.text('Share backup file'), findsOneWidget);
+    expect(find.text('Restore from file'), findsOneWidget);
+    // A short password stops both before anything is made.
+    await tester.tap(find.byType(CupertinoSwitch).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField).at(0), 'abc');
+    await tester.enterText(find.byType(CupertinoTextField).at(1), 'abc');
+    await tester.tap(find.text('Save to phone'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use at least 6 characters.'), findsOneWidget);
+  });
+
   testWidgets('tapping a bill opens it for editing', (tester) async {
     useTestClock();
     final s = await makeState(pro: true);

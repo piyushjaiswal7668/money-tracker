@@ -3,6 +3,26 @@
 Versions follow `MAJOR.MINOR.PATCH`. The app's `version:` in `pubspec.yaml`
 matches the git tag (`v1.0.0` ↔ `1.0.0+1`).
 
+## 1.5.0 — 2026-12-16
+
+- **Permanent app ID** `com.piyushjaiswal.moneytracker` for the Play Store
+  (Android, iOS and macOS). The personal copy uses the same ID.
+- **Store builds can't carry personal data**: `tool/build_store.sh` builds
+  the Play Store bundle with the personal seed file left out and checks the
+  bundle afterwards. The Gradle build refuses a personal (`PERSONAL_PRO`)
+  bundle, and a release build while the personal seed file is present.
+  `tool/build_personal.sh` builds and installs the personal copy.
+- **Save to phone**: a backup can be saved straight to a folder on the phone
+  (e.g. Downloads), besides sharing the file.
+- **Personal copy label**: Settings shows "Pro (personal copy)" even if a
+  trial was started, and the Pro sheet says everything is already on
+  instead of offering a trial or purchase.
+- **Accounts as pots** (e.g. "Family account"): Summary shows each account's
+  balance (came in − spent, all time). Tapping an account, here or in
+  Settings → Accounts, opens its balance, spending by category and entries
+  by month, with **Share statement** as plain text.
+- A bill's "Paid with" can be one of your own accounts.
+
 ## 1.4.0 — 2026-12-16
 
 - **Pay in until / Matures**: an investment can stop taking monthly payments

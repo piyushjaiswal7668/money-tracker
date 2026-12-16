@@ -500,12 +500,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = context.colors;
     final app = context.app;
     final pro = app.pro;
+    // The personal copy is Pro for good, so a trial started there by mistake
+    // must not make it look temporary.
     final proText = pro.owned
         ? 'Pro · thank you!'
+        : personalProBuild
+        ? 'Pro (personal copy)'
         : pro.trialActive
         ? 'Pro trial · ${pro.trialDaysLeft} ${pro.trialDaysLeft == 1 ? 'day' : 'days'} left'
         : pro.isPro
-        ? (personalProBuild ? 'Pro (personal copy)' : 'Pro (debug build)')
+        ? 'Pro (debug build)'
         : 'Free';
     return SubPage(
       title: 'Settings',
@@ -679,25 +683,65 @@ class _BackupScreenState extends State<BackupScreen> {
     super.dispose();
   }
 
-  Future<void> _saveFile() async {
+  /// Checks the password fields and makes the backup, or null when the
+  /// password needs fixing.
+  Future<Uint8List?> _makeBackup() async {
     final app = context.appRead;
     String? password;
     if (_protect) {
       if (_pw.text.length < 6) {
-        return setState(() => _error = 'Use at least 6 characters.');
+        setState(() => _error = 'Use at least 6 characters.');
+        return null;
       }
       if (_pw.text != _pw2.text) {
-        return setState(() => _error = "The passwords don't match.");
+        setState(() => _error = "The passwords don't match.");
+        return null;
       }
       password = _pw.text;
     }
     setState(() => _error = null);
-    final bytes = await withBusy(
+    return withBusy(
       context,
       'Making the backup…',
       () => app.backups.create(password: password),
     );
+  }
+
+  /// Saves the backup with the system save dialog (Downloads, a folder on the
+  /// phone, or Drive if the user picks it). Nothing leaves the phone unless
+  /// they choose a cloud folder.
+  Future<void> _saveToPhone() async {
+    final app = context.appRead;
+    final bytes = await _makeBackup();
+    if (bytes == null || !mounted) return;
+    final Uri? saved;
+    try {
+      saved = await FilePicker.saveFile(
+        dialogTitle: 'Save backup',
+        fileName: backupFileName(DateTime.now()),
+        bytes: bytes,
+      );
+    } catch (_) {
+      if (mounted) {
+        await showMessage(
+          context,
+          "Couldn't save the backup",
+          'Try another folder, or use Share backup file.',
+        );
+      }
+      return;
+    }
+    if (saved == null) return; // cancelled
+    await app.markBackedUp();
     if (!mounted) return;
+    setState(() {});
+    showToast(context, 'Backup saved.');
+  }
+
+  Future<void> _shareFile() async {
+    final app = context.appRead;
+    final bytes = await _makeBackup();
+    if (bytes == null || !mounted) return;
     await shareBytes(
       context,
       bytes,
@@ -808,7 +852,7 @@ class _BackupScreenState extends State<BackupScreen> {
       children: [
         const SectionHeader('Backup file'),
         Text(
-          'One file with everything in the app. Save it to Drive, Files or email, or send it to your new phone with Quick Share.',
+          'One file with everything in the app. Save it to your phone (Downloads is easy to find), or share it to Drive, email or your new phone with Quick Share.',
           style: AppText.sub(t),
         ),
         const SizedBox(height: 10),
@@ -870,9 +914,16 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
         const SizedBox(height: 12),
         PrimaryButton(
-          'Save backup file',
+          'Save to phone',
+          icon: CupertinoIcons.arrow_down_to_line,
+          onPressed: _saveToPhone,
+        ),
+        const SizedBox(height: 10),
+        PrimaryButton(
+          'Share backup file',
+          tinted: true,
           icon: CupertinoIcons.square_arrow_up,
-          onPressed: _saveFile,
+          onPressed: _shareFile,
         ),
         const SizedBox(height: 10),
         PrimaryButton(

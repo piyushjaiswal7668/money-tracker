@@ -59,3 +59,6 @@ app.*.map.json
 *.xlsm
 # Local Claude Code settings
 /.claude/settings.local.json
+
+# Gradle reports from Android builds
+/android/build/

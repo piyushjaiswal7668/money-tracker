@@ -293,3 +293,94 @@ void validateInvestment(Investment i) {
     throw ValidationException('Paying in has to end by the maturity month.');
   }
 }
+
+// ───────────────────────────── account balances ─────────────────────────────
+
+/// What came into one account, what went out of it and what's left.
+/// Accounts work as pots: money in says which account it went into
+/// ("Received in"), money out says which paid ("Paid from").
+class AccountSummary {
+  const AccountSummary(this.name, this.inn, this.out);
+  final String name;
+  final double inn, out;
+  double get left => inn - out;
+}
+
+/// Totals per account, most money in first. Entries without an account are
+/// left out.
+List<AccountSummary> summarizeAccounts(Iterable<Entry> entries) {
+  final inn = <String, double>{}, out = <String, double>{};
+  for (final e in entries) {
+    if (e.account.isEmpty) continue;
+    final m = e.isIn ? inn : out;
+    m[e.account] = (m[e.account] ?? 0) + e.amount;
+  }
+  final names = {...inn.keys, ...out.keys};
+  final list = [
+    for (final n in names) AccountSummary(n, inn[n] ?? 0, out[n] ?? 0),
+  ];
+  list.sort((a, b) {
+    final c = b.inn.compareTo(a.inn);
+    return c != 0 ? c : a.name.compareTo(b.name);
+  });
+  return list;
+}
+
+/// Accounts that money comes into (Family, Salary, a bank), the ones worth a
+/// balance. Cards and wallets that only ever pay out are left out.
+List<AccountSummary> balanceAccounts(Iterable<Entry> entries) => [
+  for (final a in summarizeAccounts(entries))
+    if (a.inn > 0) a,
+];
+
+/// Money out of one account, per category, biggest first.
+List<MapEntry<String, double>> spentByCategory(Iterable<Entry> entries) {
+  final m = <String, double>{};
+  for (final e in entries) {
+    if (!e.isIn) m[e.category] = (m[e.category] ?? 0) + e.amount;
+  }
+  return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+}
+
+/// Plain text to send to whoever asks where the money went (WhatsApp, SMS).
+String accountStatement({
+  required String account,
+  required String period,
+  required Iterable<Entry> entries,
+}) {
+  final list = entries.toList()
+    ..sort((a, b) {
+      final c = a.date.compareTo(b.date);
+      return c != 0 ? c : (a.id ?? 0).compareTo(b.id ?? 0);
+    });
+  final s = summarizeAccounts(list).where((a) => a.name == account);
+  final inn = s.isEmpty ? 0.0 : s.first.inn,
+      out = s.isEmpty ? 0.0 : s.first.out;
+  final b = StringBuffer()
+    ..writeln('$account · $period')
+    ..writeln('Came in: ${inr(inn)}')
+    ..writeln('Spent: ${inr(out)}')
+    ..writeln('Left: ${inr(inn - out)}');
+  final cats = spentByCategory(list);
+  if (cats.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln('Spent on');
+    for (final c in cats) {
+      b.writeln('${c.key}: ${inr(c.value)}');
+    }
+  }
+  if (list.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln('Entries');
+    for (final e in list) {
+      final who = e.party.isNotEmpty ? ' · ${e.party}' : '';
+      final note = e.note.isNotEmpty ? ' (${e.note})' : '';
+      b.writeln(
+        '${fmtDate(e.date)}  ${e.isIn ? '+' : '−'}${inr2(e.amount)}  ${e.category}$who$note',
+      );
+    }
+  }
+  return b.toString().trimRight();
+}

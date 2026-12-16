@@ -1,4 +1,4 @@
-package com.personal.money_tracker
+package com.piyushjaiswal.moneytracker
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
